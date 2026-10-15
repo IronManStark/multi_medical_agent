@@ -1,0 +1,19 @@
+# Milvus 最小配置：etcd 内部容器通信，对象存储复用宿主机现有 MinIO
+# MinIO 容器发布在宿主机 9000 端口，Milvus 容器通过 host.docker.internal 访问
+common:
+  security:
+    authorizationEnabled: false
+
+etcd:
+  endpoints:
+    - etcd:2379
+
+minio:
+  address: host.docker.internal
+  port: 9000
+  accessKeyID: admin
+  secretAccessKey: Mkb.001@2023
+  bucketName: milvus-medical
+  useSSL: false
+  useIAM: false
+  useVirtualHost: false

@@ -1,0 +1,58 @@
+# ============================================================
+# Milvus Standalone 部署文件
+# 在虚拟机 10.211.55.4 上部署 etcd + milvus，
+# 复用该机器上【已存在的 MinIO】(宿主 9000, admin/Mkb.001@2023)，
+# 不重复启动 MinIO 容器。
+#
+# 说明：不要挂载裁剪版 milvus.yaml（会整体替换镜像内默认配置），
+#       仅通过环境变量覆盖 etcd / MinIO 连接项。
+#
+# 前置：
+#   1) 虚拟机内存 8GB（已完成）
+#   2) MinIO bucket milvus-medical 已创建（已完成）
+#
+# 使用：
+#   cd /opt/milvus && docker compose up -d
+#   curl http://10.211.55.4:9091/healthz   # 2.6 健康端口为 9091；SDK 走 19530
+# 日志中 localhost:9092 kafka producer error 为非致命噪音，不影响 standalone(rocksmq) 服务
+# ============================================================
+services:
+  etcd:
+    container_name: milvus-etcd
+    image: quay.io/coreos/etcd:v3.5.16
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - ./data/etcd:/etcd
+    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    restart: always
+
+  milvus:
+    container_name: milvus-standalone
+    # 与后端 pymilvus 2.6.x 对齐
+    image: milvusdb/milvus:v2.6.25
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      # standalone 本地 WAL 用内嵌 rocksmq（默认 default 也会选它，显式声明确保不走 kafka）
+      MQ_TYPE: rocksmq
+      # 复用宿主机现有 MinIO（容器经 host-gateway 访问宿主发布端口）
+      MINIO_ADDRESS: host.docker.internal:9000
+      MINIO_ACCESS_KEY_ID: admin
+      MINIO_SECRET_ACCESS_KEY: Mkb.001@2023
+      MINIO_BUCKET_NAME: milvus-medical
+      MINIO_USE_SSL: "false"
+    volumes:
+      - ./data/milvus:/var/lib/milvus
+    ports:
+      - "19530:19530"   # gRPC / SDK
+      - "9091:9091"     # metrics
+      - "9530:9530"     # healthz / API
+    depends_on:
+      - etcd
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: always

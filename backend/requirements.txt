@@ -1,0 +1,38 @@
+# ===== Web 框架 =====
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+python-dotenv>=1.0
+
+# ===== LangChain / LangGraph 编排 =====
+langchain>=0.3
+langchain-core>=0.3
+langchain-openai>=0.2
+langgraph>=0.2
+
+# ===== MySQL（患者/住院/文书元数据/会话） =====
+SQLAlchemy[asyncio]>=2.0.30
+aiomysql>=0.2.0
+PyMySQL>=1.1.0
+
+# ===== Elasticsearch（文书正文，服务端 8.5.1；async extra 带 aiohttp） =====
+elasticsearch[async]>=8.5,<9.0
+
+# ===== Redis（会话缓存） =====
+redis>=5.0
+
+# ===== Milvus（质控规范向量库） =====
+pymilvus>=2.5,<3.0
+
+# ===== 本地中文 Embedding（RAG 向量化，bge-small-zh-v1.5 / 512维） =====
+sentence-transformers>=3.0
+
+# ===== 体检报告上传与多格式解析 =====
+python-multipart>=0.0.18        # multipart/form-data 文件上传
+pypdf>=5.0                      # PDF 文本层抽取
+pymupdf>=1.25                   # 扫描版 PDF 渲染成图供 OCR
+python-docx>=1.1                # Word(.docx) 段落与表格抽取
+openpyxl>=3.1                   # Excel(.xlsx) 体检表抽取
+pillow>=10.0                    # 图片读取
+rapidocr-onnxruntime>=1.4       # 图片/扫描件中文 OCR（纯 pip，onnxruntime CPU 推理）

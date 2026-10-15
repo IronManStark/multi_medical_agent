@@ -1,0 +1,23 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+backend/.venv/
+backend/**/.env
+
+# ===== Node / 前端 =====
+node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# ===== 部署运行数据 =====
+deploy/milvus/data/
+
+# ===== 系统 / IDE =====
+.DS_Store
+.idea/
+.vscode/
+*.swp
+backend/uploads/
