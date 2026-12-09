@@ -32,4 +32,4 @@ class BaseAgent(ABC):
     @abstractmethod
     def build_graph(self):
         """返回编译后的 LangGraph 可执行图。"""
-        raise NotImplementedError
+        ...

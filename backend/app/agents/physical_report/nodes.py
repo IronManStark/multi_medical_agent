@@ -19,7 +19,7 @@ from app.agents.physical_report.prompts import (
     QA_SYSTEM_PROMPT,
 )
 from app.agents.physical_report.state import ReportGraphState
-from app.llm.factory import build_chat_model
+from app.llm.factory import build_chat_model, extract_json, FINAL_ANSWER_TAG
 from app.models.physical_report import PhysicalReport
 from app.physical.reference import judge_indicator
 from app.infra.mysql import SessionFactory
@@ -112,7 +112,7 @@ async def _extract_and_judge(state: ReportGraphState, parsed_text: str) -> tuple
     if llm is not None:
         try:
             resp = await asyncio.wait_for(
-                llm.bind(response_format={"type": "json_object"}).ainvoke(
+                llm.ainvoke(
                     [
                         SystemMessage(content=EXTRACT_INDICATORS_PROMPT),
                         HumanMessage(content=f"【报告原文】\n{parsed_text[:MAX_TEXT_FOR_EXTRACT]}"),
@@ -120,7 +120,7 @@ async def _extract_and_judge(state: ReportGraphState, parsed_text: str) -> tuple
                 ),
                 timeout=LLM_TIMEOUT_SECONDS,
             )
-            data = json.loads(resp.content)
+            data = extract_json(resp.content)
             raw_items = data.get("indicators") if isinstance(data, dict) else []
             sex = (data.get("patient_sex") if isinstance(data, dict) else None)
             patient_sex = "M" if sex and "男" in str(sex) else "F" if sex and "女" in str(sex) else None
@@ -202,7 +202,7 @@ async def respond_node(state: ReportGraphState) -> dict:
                 SystemMessage(content=system),
                 *history_msgs[-4:],
                 HumanMessage(content=user_content),
-            ]),
+            ], config={"tags": [FINAL_ANSWER_TAG]}),
             timeout=LLM_TIMEOUT_SECONDS,
         )
         answer = resp.content
@@ -316,7 +316,7 @@ def _build_qa_payload(state, report, indicators) -> str:
 
 def _deterministic_report_text(state, report, indicators) -> str:
     abnormal = state.get("abnormal") or []
-    lines = ["【体检报告解读 · 降级模式】", f"文件：{report['file_name']}（{report['parser']}）",
+    lines = ["【体检报告解读 · 指标小结】", f"文件：{report['file_name']}（{report['parser']}）",
              f"共抽取指标 {len(indicators)} 项，其中异常 {len(abnormal)} 项。", ""]
     if abnormal:
         lines.append("异常指标（请以医生面诊为准）：")

@@ -132,7 +132,9 @@
     <el-drawer v-model="detailVisible" size="52%" :title="current?.rule_name ?? '规则详情'" destroy-on-close>
       <div v-if="current" class="detail">
         <el-descriptions :column="2" border size="small">
-          <el-descriptions-item label="规则编码"><span class="code">{{ current.rule_code }}</span></el-descriptions-item>
+          <el-descriptions-item label="规则编码">
+            <span class="code">{{ current.rule_code }}</span>
+          </el-descriptions-item>
           <el-descriptions-item label="规则类型">{{ current.rule_type_label }}</el-descriptions-item>
           <el-descriptions-item label="文书类型编码">{{ current.doc_type ?? '—' }}</el-descriptions-item>
           <el-descriptions-item label="版本">{{ current.version ?? '—' }}</el-descriptions-item>

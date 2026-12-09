@@ -18,7 +18,7 @@ from app.agents.medication.prompts import (
 from app.agents.medication.state import MedGraphState
 from app.agents.memory import history_to_llm_messages, load_working_state, save_working_state
 from app.llm.embedder import embedding_ready, get_embedder
-from app.llm.factory import build_chat_model
+from app.llm.factory import build_chat_model, extract_json, FINAL_ANSWER_TAG
 from app.medicine.repository import MedicineLeafletRepository
 from app.medicine.sections import (
     FOCUS_SECTIONS,
@@ -61,10 +61,10 @@ async def parse_consult_intent_node(state: MedGraphState) -> dict:
             "请输出意图解析 JSON。"
         )
         try:
-            resp = await llm.bind(response_format={"type": "json_object"}).ainvoke(
+            resp = await llm.ainvoke(
                 [SystemMessage(content=MED_INTENT_PROMPT), HumanMessage(content=prompt_payload)]
             )
-            data = json.loads(resp.content)
+            data = extract_json(resp.content)
             if isinstance(data, dict) and data.get("intent") in VALID_INTENTS:
                 parsed = {
                     "intent": data["intent"],
@@ -369,7 +369,7 @@ async def compose_reply_node(state: MedGraphState) -> dict:
         HumanMessage(content=f"{context_block}\n\n【任务】\n" + "\n".join(task_lines)),
     ]
     try:
-        resp = await llm.ainvoke(messages)
+        resp = await llm.ainvoke(messages, config={"tags": [FINAL_ANSWER_TAG]})
         return {"answer": resp.content, "model_used": used, "medicine_refs": refs}
     except Exception as exc:  # noqa: BLE001
         logger.warning("用药回答生成失败: %s", exc)
@@ -436,9 +436,9 @@ def _render_profile(idx: int, profile: dict, section_cap: int) -> str:
 
 
 def _deterministic_fallback(state: MedGraphState, context_block: str) -> str:
-    """无可用 LLM 时的占位回复（不生成用药建议，仅回显资料与引导）。"""
+    """无可用 LLM 时回显说明书原文与检索提示，不生成用药建议。"""
     lines = [
-        "【用药咨询 Agent · 降级模式】",
+        "【用药咨询 · 说明书资料】",
         f"识别意图：{state.get('intent', 'general')}，焦点：{state.get('focus', 'general')}。",
         "当前无可用大模型，以下为系统检索到的说明书原始资料，不能作为用药指导；"
         "具体用法用量请遵医嘱或咨询药师。",

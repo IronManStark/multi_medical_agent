@@ -66,7 +66,7 @@ flowchart TB
 | RAG | `app/rag/` | `retriever.py` `vector_store.py` `knowledge_base.py` `seed_rules.py` | 检索、Milvus 封装、版本化枚举、种子条文 |
 | 嵌入 | `app/llm/` | `factory.py` `embedder.py` | LLM/Embedding 模型工厂与多模型配置 |
 | HIS | `app/his/` | `repository.py` `bundle.py` `deadline_check.py` `models.py` `document_taxonomy.py` | 只读数据访问、住院聚合、时限预检 |
-| 报告 | `app/services/` | `qc_scoring.py` `qc_report_service.py` `admission_aggregator.py` | 评分、报告持久化 |
+| 报告 | `app/services/` | `qc_scoring.py` `qc_report_service.py` | 评分、报告持久化 |
 | 设施 | `app/infra/` | `mysql.py` `his_mysql.py` `elasticsearch.py` `redis.py` `milvus.py` | 五类存储客户端，懒加载/可降级 |
 | 配置 | `app/core/` | `config.py` `logging.py` | pydantic-settings 读取 `.env` |
 

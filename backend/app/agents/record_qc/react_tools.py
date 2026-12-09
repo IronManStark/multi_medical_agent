@@ -20,7 +20,9 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_STEPS = 4
 
-REACT_SYSTEM_PROMPT = """你是病历质检 Agent 的"信息收集"环节，采用 ReAct 方式工作：先判断完成用户任务还缺什么临床信息，再决定调用哪个函数获取，拿到结果后继续判断，信息足够即停止调用。
+REACT_SYSTEM_PROMPT = """你是病历质检 Agent 的"信息收集"环节，采用 ReAct 方式工作：
+先判断完成用户任务还缺什么临床信息，再决定调用哪个函数获取，
+拿到结果后继续判断，信息足够即停止调用。
 
 可用函数（HIS 只读）：
 - search_his_admission(keyword)：用户给出住院号/病案号/姓名但上下文没有绑定住院时，用它检索候选住院；
@@ -29,7 +31,8 @@ REACT_SYSTEM_PROMPT = """你是病历质检 Agent 的"信息收集"环节，采�
 - get_document_content(visit_no, med_record_id)：仅当需要查看某份文书原文时调用。
 
 规则（严格遵守）：
-1. 【已绑定住院号】时：禁止调用任何函数，直接用一句话确认"已绑定该住院，将基于其全部文书质检"并结束；后续数据由系统自动聚合；
+1. 【已绑定住院号】时：禁止调用任何函数，直接用一句话确认
+   "已绑定该住院，将基于其全部文书质检"并结束；后续数据由系统自动聚合；
 2. 未绑定住院号、且用户消息里给出了住院号/姓名时：最多调用 search_his_admission 一次；
    恰好 1 个候选时再调用 list_admission_documents 一次确认文书数即可，不要逐个 get_document_content（正文由系统加载）；
    多个候选时不要猜测，列出候选让用户确认；

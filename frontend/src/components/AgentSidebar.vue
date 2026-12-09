@@ -11,11 +11,11 @@
     <div class="section-label">专业 Agent</div>
     <div class="agent-list">
       <div
-        v-for="agent in chatStore.agents"
+        v-for="agent in filteredAgents"
         :key="agent.agent_id"
         class="agent-card"
         :class="{ active: agent.agent_id === chatStore.activeAgentId, disabled: !agent.enabled }"
-        @click="chatStore.switchAgent(agent.agent_id)"
+        @click="onAgentClick(agent.agent_id)"
       >
         <el-icon class="agent-icon" :size="20">
           <component :is="iconOf(agent.agent_id)" />
@@ -33,29 +33,45 @@
     </div>
 
     <div class="sidebar-footer">
-      <router-link to="/chat" class="footer-link">
-        <el-icon><ChatDotRound /></el-icon>
-        <span>对话工作台</span>
+      <div class="user-row">
+        <el-icon><UserFilled /></el-icon>
+        <span class="user-name">{{ auth.user?.display_name || auth.user?.username }}</span>
+        <el-button link class="logout-btn" @click="handleLogout">退出</el-button>
+      </div>
+
+      <router-link
+        v-for="m in visibleFooterMenus"
+        :key="m.code"
+        :to="m.to"
+        class="footer-link"
+      >
+        <el-icon><component :is="m.icon" /></el-icon>
+        <span>{{ m.label }}</span>
       </router-link>
-      <router-link to="/knowledge" class="footer-link">
-        <el-icon><Collection /></el-icon>
-        <span>质控规范知识库</span>
-      </router-link>
-      <router-link to="/reports" class="footer-link">
-        <el-icon><Tickets /></el-icon>
-        <span>质检报告台账</span>
-      </router-link>
-      <router-link to="/health" class="footer-link">
-        <el-icon><Connection /></el-icon>
-        <span>基础设施状态</span>
-      </router-link>
+
+      <template v-if="auth.isAdmin">
+        <div class="footer-divider"></div>
+        <router-link to="/users" class="footer-link">
+          <el-icon><User /></el-icon>
+          <span>人员管理</span>
+        </router-link>
+        <router-link to="/permissions" class="footer-link">
+          <el-icon><Lock /></el-icon>
+          <span>功能菜单权限</span>
+        </router-link>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 
+const router = useRouter()
+const auth = useAuthStore()
 const chatStore = useChatStore()
 
 const ICON_MAP: Record<string, string> = {
@@ -65,6 +81,31 @@ const ICON_MAP: Record<string, string> = {
   physical_report: 'TrendCharts',
 }
 const iconOf = (id: string) => ICON_MAP[id] ?? 'Cpu'
+
+const footerMenus = [
+  { to: '/chat', code: 'chat', icon: 'ChatDotRound', label: '对话工作台' },
+  { to: '/knowledge', code: 'knowledge', icon: 'Collection', label: '质控规范知识库' },
+  { to: '/reports', code: 'reports', icon: 'Tickets', label: '质检报告台账' },
+  { to: '/health', code: 'health', icon: 'Connection', label: '基础设施状态' },
+]
+
+const filteredAgents = computed(() =>
+  chatStore.agents.filter((a) => auth.hasMenu(`agent_${a.agent_id}`)),
+)
+
+const visibleFooterMenus = computed(() =>
+  footerMenus.filter((m) => auth.hasMenu(m.code)),
+)
+
+async function onAgentClick(agentId: string) {
+  const switched = await chatStore.switchAgent(agentId)
+  if (switched) router.push('/chat')
+}
+
+function handleLogout() {
+  auth.logout()
+  window.location.href = '/login'
+}
 </script>
 
 <style scoped>
@@ -148,6 +189,28 @@ const iconOf = (id: string) => ICON_MAP[id] ?? 'Cpu'
   padding: 12px 16px 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 10px;
+  font-size: 13px;
+  color: #eef6ff;
+}
+.user-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.logout-btn {
+  color: #9bbcd6;
+  font-size: 12px;
+  padding: 0;
+}
+.logout-btn:hover {
+  color: #fff;
+}
 .footer-link {
   display: flex;
   align-items: center;
@@ -161,5 +224,10 @@ const iconOf = (id: string) => ICON_MAP[id] ?? 'Cpu'
 .footer-link:hover {
   color: #fff;
   background: rgba(255, 255, 255, 0.06);
+}
+.footer-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 8px 0;
 }
 </style>

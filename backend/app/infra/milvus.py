@@ -1,8 +1,7 @@
-"""Milvus 连接封装（质控规范向量库）。
+"""Milvus 连接封装（业务向量库）。
 
-第一步 Milvus 暂缓部署：
-- MILVUS_ENABLED=false 时所有操作直接降级，不影响其他模块；
-- 部署后在 .env 中置 true 并确保网络可达即可自动启用。
+MILVUS_ENABLED=false 或连接失败时所有操作安全降级，不影响其他模块；
+启用后确保网络可达即可自动建连。
 """
 import logging
 
@@ -35,7 +34,7 @@ def connect_milvus() -> bool:
 
 async def ping_milvus() -> dict:
     if not settings.milvus_enabled:
-        return {"status": "skipped", "detail": "MILVUS_ENABLED=false（暂缓部署）"}
+        return {"status": "skipped", "detail": "MILVUS_ENABLED=false（未启用）"}
     try:
         ok = connect_milvus()
         if not ok:

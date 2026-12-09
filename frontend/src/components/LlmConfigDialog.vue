@@ -64,7 +64,11 @@
               <el-icon style="margin-right: 4px"><Connection /></el-icon>
               测试连接
             </el-button>
-            <el-tag v-if="r._testOk === true" type="success" size="small">连通成功{{ r._reply ? `：${r._reply}` : '' }}</el-tag>
+            <el-tag
+              v-if="r._testOk === true"
+              type="success"
+              size="small"
+            >连通成功{{ r._reply ? `：${r._reply}` : '' }}</el-tag>
             <el-tag v-else-if="r._testOk === false" type="danger" size="small" class="err-tag">
               {{ r._testErr }}
             </el-tag>

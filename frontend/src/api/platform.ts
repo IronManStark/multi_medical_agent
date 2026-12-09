@@ -415,12 +415,22 @@ export async function streamChat(
   },
   signal?: AbortSignal,
 ) {
+  const token = localStorage.getItem('auth_token')
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
   const resp = await fetch('/api/v1/chat/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify(params),
     signal,
   })
+  if (resp.status === 401) {
+    localStorage.removeItem('auth_token')
+    handlers.onError('登录已过期，请重新登录')
+    window.location.href = '/login'
+    return
+  }
   if (!resp.ok || !resp.body) {
     handlers.onError(`HTTP ${resp.status}`)
     return

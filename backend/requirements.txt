@@ -1,3 +1,6 @@
+# ===== 认证 / JWT =====
+PyJWT>=2.8
+
 # ===== Web 框架 =====
 fastapi>=0.115,<1.0
 uvicorn[standard]>=0.30

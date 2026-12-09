@@ -22,7 +22,7 @@ from app.clinical.knowledge import (
     select_template_fields,
 )
 from app.llm.embedder import embedding_ready, get_embedder
-from app.llm.factory import build_chat_model
+from app.llm.factory import build_chat_model, extract_json, FINAL_ANSWER_TAG
 from app.rag.clinical_store import ClinDiseaseStore, ClinGuidelineStore
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,16 @@ _guideline_store = ClinGuidelineStore()
 
 MAX_INTERVIEW_ROUNDS = 3
 PROFILE_STATE_KEY = "consult_profile"
+
+# 报告流式生成：把结构化评估结果润色为通俗 Markdown 小结（严格保真、不虚构）
+ASSESS_REPORT_SYSTEM_PROMPT = (
+    "你是资深全科医生的诊前问诊助手，负责把结构化的鉴别评估结果整理成一份"
+    "通俗、准确、结构清晰的中文问诊小结。\n"
+    "必须严格基于输入的结构化信息排版，不得自行增删疾病、科室、紧急度或建议，"
+    "不得虚构任何医学事实；可用连接词与温和语气润色，但关键信息需原样保留。\n"
+    "使用 Markdown 输出，依次包含：分诊紧急度、建议就诊科室、可能方向、建议检查、"
+    "居家安全处理、何时必须就医，末尾附一句就医免责提示。"
+)
 
 SCALAR_FIELDS = (
     "onset", "duration", "severity", "location", "character", "temperature",
@@ -94,10 +104,10 @@ async def intake_struct_node(state: ConsultGraphState) -> dict:
             f"【用户最新一句话】\n{user_input}\n\n请输出结构化 JSON。"
         )
         try:
-            resp = await llm.bind(response_format={"type": "json_object"}).ainvoke(
+            resp = await llm.ainvoke(
                 [SystemMessage(content=INTAKE_STRUCT_PROMPT), HumanMessage(content=payload)]
             )
-            data = json.loads(resp.content)
+            data = extract_json(resp.content)
             if isinstance(data, dict):
                 parsed = data
         except Exception as exc:  # noqa: BLE001
@@ -309,10 +319,10 @@ async def assess_node(state: ConsultGraphState) -> dict:
             "请输出鉴别评估与分诊 JSON。"
         )
         try:
-            resp = await llm.bind(response_format={"type": "json_object"}).ainvoke(
+            resp = await llm.ainvoke(
                 [SystemMessage(content=ASSESS_SYSTEM_PROMPT), HumanMessage(content=payload)]
             )
-            data = json.loads(resp.content)
+            data = extract_json(resp.content)
             if isinstance(data, dict) and data.get("urgency") in (
                 "emergency", "urgent", "outpatient", "observe"
             ):
@@ -328,6 +338,23 @@ async def assess_node(state: ConsultGraphState) -> dict:
         ).strip()
 
     answer = _render_assessment(assessment, profile, routed, disease_hits, b_warnings)
+    # 报告流式生成：让 LLM 基于结构化结果润色为 Markdown（带 final_answer tag 供编排器流式推送）
+    if llm is not None:
+        try:
+            report_payload = _build_report_payload(assessment, routed, b_warnings)
+            parts: list[str] = []
+            async for chunk in llm.astream(
+                [SystemMessage(content=ASSESS_REPORT_SYSTEM_PROMPT),
+                 HumanMessage(content=report_payload)],
+                config={"tags": [FINAL_ANSWER_TAG]},
+            ):
+                if getattr(chunk, "content", ""):
+                    parts.append(chunk.content)
+            if parts:
+                answer = "".join(parts)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("报告流式生成失败，使用确定性排版: %s", exc)
+
     return {
         "answer": answer, "model_used": used, "assessment": assessment,
         "consult_stage": "assessment",
@@ -495,6 +522,34 @@ def _render_assessment(assessment, profile, routed, disease_hits, b_warnings) ->
         "具体诊断与用药需由医生面诊后决定；如出现胸痛、呼吸困难、意识改变、"
         "活动性出血等急症信号，请立即拨打 120。</small>"
     )
+    return "\n".join(lines)
+
+
+def _build_report_payload(assessment: dict, routed: list[dict], b_warnings: list[dict]) -> str:
+    """把结构化评估结果拼成报告生成的输入文本（严格保真）。"""
+    label, _ = URGENCY_META.get(assessment["urgency"], URGENCY_META["outpatient"])
+    lines = [f"分诊紧急度：{label}"]
+    if assessment.get("urgency_reason"):
+        lines.append(f"紧急度说明：{assessment['urgency_reason']}")
+    depts = assessment.get("departments") or [r["name"] for r in routed]
+    if depts:
+        lines.append(f"建议就诊科室：{'、'.join(str(d) for d in depts if d)}")
+    if b_warnings:
+        lines.append("高危提醒：")
+        for w in b_warnings:
+            lines.append(f"- {w['title']}：{w['advice']}")
+    if assessment.get("differential"):
+        lines.append("可能方向：")
+        for d in assessment["differential"]:
+            lines.append(f"- {d['disease']}（{d['likelihood']}）：{d.get('basis', '')}")
+    if assessment.get("exam_directions"):
+        lines.append("建议检查：")
+        lines += [f"- {x}" for x in assessment["exam_directions"]]
+    if assessment.get("non_drug_advice"):
+        lines.append("居家安全处理：")
+        lines += [f"- {x}" for x in assessment["non_drug_advice"]]
+    if assessment.get("when_to_see_doctor"):
+        lines.append(f"何时必须就医：{assessment['when_to_see_doctor']}")
     return "\n".join(lines)
 
 

@@ -29,7 +29,7 @@ async def health_check() -> ApiResponse:
         "models": endpoints,
         "detail": None
         if any(m["configured"] for m in endpoints)
-        else "未配置 api_key，Agent 运行于降级模式",
+        else "未配置可用模型，Agent 仅返回确定性结果",
     }
 
     data = {

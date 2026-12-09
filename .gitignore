@@ -19,5 +19,6 @@ deploy/milvus/data/
 .DS_Store
 .idea/
 .vscode/
+.trae/
 *.swp
 backend/uploads/

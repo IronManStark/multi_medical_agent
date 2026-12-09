@@ -7,7 +7,7 @@
 - .xlsx/.xls：openpyxl 按行拼接（仅支持 xlsx）；
 - .jpg/.jpeg/.png/.bmp/.webp/.tif：RapidOCR 中文识别。
 
-铁律：下游解读只能消费本模块真实抽取的文本，禁止任何示例/模拟内容兜底。
+铁律：下游解读只能消费本模块真实抽取的文本，禁止任何虚构内容兜底。
 OCR 为 CPU 重操作，在调用方通过 asyncio.to_thread 包装，本模块保持同步实现。
 """
 import io

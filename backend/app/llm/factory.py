@@ -5,12 +5,19 @@
 - 无鉴权的内网/私有化端点（vLLM/Ollama 等）允许 api_key 为空，
   构建时使用占位密钥 "EMPTY"；端点本身未配置(model/base_url 缺失)才返回 None。
 """
+import json
+import re
+
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
 from app.core.config import ModelEndpoint, settings
 
 # OpenAI SDK 必须传一个非空 api_key；无鉴权本地服务用占位值
 _PLACEHOLDER_KEY = "EMPTY"
+
+# 最终答复 LLM 调用的 tag：流式输出时据此区分「给用户看的最终答复」
+# 与「中间结构化抽取（意图/指标/评估 JSON）」，只推送前者。
+FINAL_ANSWER_TAG = "final_answer"
 
 
 def _endpoint_usable(ep: ModelEndpoint | None) -> bool:
@@ -65,3 +72,34 @@ def build_embeddings() -> OpenAIEmbeddings | None:
         openai_api_base=settings.embedding_base_url,
         openai_api_key=settings.embedding_api_key,
     )
+
+
+def extract_json(text: str) -> dict | list | None:
+    """从 LLM 输出中容错提取 JSON。
+
+    兼容 reasoning 模型（reasoning 在独立字段、content 为正文）与
+    不支持 `response_format=json_object` 的本地端点（vLLM/Ollama/LM Studio 等），
+    后者只接受 json_schema/text，故统一以 text 模式让模型输出 JSON 后在此解析：
+    1. 去掉 ```json ... ``` markdown 围栏；
+    2. 直接 json.loads；
+    3. 截取首个 { 或 [ 到末个 } 或 ] 再解析。
+    """
+    if not text:
+        return None
+    t = text.strip()
+    m = re.search(r"```(?:json)?\s*([\s\S]*?)```", t)
+    if m:
+        t = m.group(1).strip()
+    try:
+        return json.loads(t)
+    except json.JSONDecodeError:
+        pass
+    for open_ch, close_ch in (("{", "}"), ("[", "]")):
+        start = t.find(open_ch)
+        end = t.rfind(close_ch)
+        if start != -1 and end > start:
+            try:
+                return json.loads(t[start : end + 1])
+            except json.JSONDecodeError:
+                continue
+    return None

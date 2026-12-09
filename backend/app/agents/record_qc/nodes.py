@@ -13,7 +13,7 @@ from app.agents.record_qc.prompts import INTENT_HINT, QC_SYSTEM_PROMPT
 from app.agents.record_qc.state import QcGraphState
 from app.core.config import settings
 from app.his.bundle import build_visit_bundle
-from app.llm.factory import build_chat_model
+from app.llm.factory import build_chat_model, extract_json, FINAL_ANSWER_TAG
 from app.rag.knowledge_base import SOURCE_LABELS
 from app.rag.retriever import QcRuleRetriever
 from app.services.qc_report_service import get_rule_maps
@@ -139,7 +139,7 @@ async def generate_answer_node(state: QcGraphState) -> dict:
             HumanMessage(content=user_content),
         ]
         try:
-            resp = await llm.ainvoke(messages)
+            resp = await llm.ainvoke(messages, config={"tags": [FINAL_ANSWER_TAG]})
             answer = resp.content
 
             # 住院质检：结构化抽取 → 官方口径评分 → 评分卡前置
@@ -176,7 +176,7 @@ async def generate_answer_node(state: QcGraphState) -> dict:
                 "scored_result": scored_result,
             }
         except Exception as exc:  # noqa: BLE001
-            logger.warning("LLM 生成失败，降级占位: %s", exc)
+            logger.warning("LLM 生成失败，改用系统确定性结果: %s", exc)
 
     return {
         "answer": _fallback_answer(state, bundle),
@@ -265,13 +265,13 @@ async def _extract_semantic_findings(
         (analysis_text or "")[:8000],
     ]
     try:
-        resp = await llm.bind(response_format={"type": "json_object"}).ainvoke(
+        resp = await llm.ainvoke(
             [
                 SystemMessage(content=EXTRACT_SYSTEM_PROMPT),
                 HumanMessage(content="\n\n".join(lines)),
             ]
         )
-        data = json.loads(resp.content)
+        data = extract_json(resp.content)
         findings = data.get("findings") if isinstance(data, dict) else None
         return {
             "summary": data.get("summary") if isinstance(data, dict) else None,
@@ -374,7 +374,8 @@ def _build_qc_prompt(state: QcGraphState, bundle: dict, rule_lines: list[str]) -
         f"【住院基本信息】\n{visit_header}\n\n"
         f"【系统确定性预检结论（共{len(findings)}项，请直接采信）】\n{findings_text}\n\n"
         f"【本次质检计划（按病例特征动态生成）】\n{plan_text}\n\n"
-        f"【RAG 检索到的规范依据】\n{chr(10).join(rule_lines) or '（本次未检索到条文，请依据通用病历规范谨慎作答）'}\n\n"
+        f"【RAG 检索到的规范依据】\n"
+        f"{chr(10).join(rule_lines) or '（本次未检索到条文，请依据通用病历规范谨慎作答）'}\n\n"
         f"【本次住院核心文书正文】\n{docs_text}\n\n"
         f"【用户任务】{state.get('user_input', '请对本次住院病历做整体质量检查')}"
     )
@@ -383,7 +384,7 @@ def _build_qc_prompt(state: QcGraphState, bundle: dict, rule_lines: list[str]) -
 def _fallback_answer(state: QcGraphState, bundle: dict | None) -> str:
     scope = state.get("clinical_scope")
     lines = [
-        "【病历文书质检 Agent · 框架占位回复】",
+        "【病历文书质检 · 系统预检结果】",
         f"已识别意图：{state.get('intent', 'general')}（当前无可用 LLM，返回确定性结果）。",
         "",
         "质检依据（RAG 版本化知识库）：病历书写基本规范 / 浙江省评分表 / 国家电子病历规范 / 院内规则。",

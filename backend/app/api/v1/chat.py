@@ -4,14 +4,17 @@ import json
 import logging
 import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
 from app.agents.orchestrator import orchestrator
 from app.infra.mysql import SessionFactory
 from app.infra.redis import cache_set
+from app.models.auth import SysUser
 from app.models.chat_session import ChatMessage, ChatSession
+from app.security.deps import get_current_user, load_user_menus
+from app.security.menus import agent_permission_code
 from app.schemas.chat import ChatStreamRequest, SessionCreateRequest, SessionInfo
 from app.schemas.common import ApiResponse
 
@@ -27,7 +30,17 @@ def _sse(event: dict) -> str:
 
 
 @router.post("/sessions", response_model=ApiResponse)
-async def create_session(payload: SessionCreateRequest) -> ApiResponse:
+async def create_session(
+    payload: SessionCreateRequest,
+    current_user: SysUser = Depends(get_current_user),
+) -> ApiResponse:
+    # 专业 Agent 权限校验（admin 豁免）：用户只能开有权限的 Agent 会话
+    if not current_user.is_admin:
+        code = agent_permission_code(payload.agent_id)
+        menus = await load_user_menus(current_user.id)
+        if code not in menus:
+            raise HTTPException(status_code=403, detail="无权限使用该专业 Agent")
+
     session_uuid = uuid.uuid4().hex
     async with SessionFactory() as session:
         row = ChatSession(
@@ -92,77 +105,102 @@ async def chat_stream(payload: ChatStreamRequest) -> StreamingResponse:
         report_id = payload.report_id
 
     async def event_gen():
+        run_payload = {
+            "user_input": payload.message,
+            "session_uuid": payload.session_uuid,
+            "agent_id": agent_id,
+            "model_name": payload.model_name,
+            "visit_no": visit_no,
+            "patient_id": patient_id,
+            "admission_id": admission_id,
+            "report_id": report_id,
+        }
+
+        queue: asyncio.Queue = asyncio.Queue()
+        answer_parts: list[str] = []
+        result: dict | None = None
+
+        async def produce() -> None:
+            # 编排流式产出 token / done；异常也压入队列统一处理
+            try:
+                async for evt in orchestrator.run_stream(run_payload):
+                    await queue.put(evt)
+            except Exception as exc:  # noqa: BLE001
+                await queue.put({"type": "error", "data": f"{type(exc).__name__}: {exc}"})
+            finally:
+                await queue.put(None)
+
+        producer = asyncio.create_task(produce())
         try:
-            # 编排（含多次模型调用/RAG/HIS聚合，质检场景可达 30~90 秒）放后台任务，
-            # 等待期间每 15 秒发 SSE 注释帧保活，防止浏览器/代理因长时间无字节而中断(ERR_ABORTED)
-            run_task = asyncio.create_task(
-                orchestrator.run(
-                    {
-                        "user_input": payload.message,
-                        "session_uuid": payload.session_uuid,
-                        "agent_id": agent_id,
-                        "model_name": payload.model_name,
-                        "visit_no": visit_no,
-                        "patient_id": patient_id,
-                        "admission_id": admission_id,
-                        "report_id": report_id,
-                    }
-                )
-            )
-            while not run_task.done():
+            while True:
+                # 15 秒无产出则发 SSE 注释帧保活，防止浏览器/代理断连(ERR_ABORTED)
                 try:
-                    await asyncio.wait_for(asyncio.shield(run_task), timeout=15)
+                    evt = await asyncio.wait_for(queue.get(), timeout=15)
                 except asyncio.TimeoutError:
                     yield ": heartbeat\n\n"
-            result = run_task.result()
-            answer = result.get("answer", "")
-            # 分块推送，打通流式链路（后续接 LLM token 流后替换为真实 token 事件）
-            step = 18
-            for i in range(0, len(answer), step):
-                yield _sse({"type": "token", "data": answer[i : i + step]})
-                await asyncio.sleep(0.012)
-
-            async with SessionFactory() as db:
-                s_row = await _load_session(db, payload.session_uuid)
-                db.add(
-                    ChatMessage(
-                        session_id=s_row.id,
-                        role="assistant",
-                        content=answer,
-                        model_name=result.get("model_used"),
-                    )
-                )
-                await db.commit()
-
-            yield _sse(
-                {
-                    "type": "done",
-                    "data": {
-                        "agent_id": result.get("agent_id"),
-                        "intent": result.get("intent"),
-                        "model_used": result.get("model_used"),
-                        "retrieved_rules": result.get("retrieved_rules", []),
-                        "clinical_scope": result.get("clinical_scope"),
-                        "medicine_refs": result.get("medicine_refs", []),
-                        "consult_stage": result.get("consult_stage"),
-                        "urgency": result.get("urgency"),
-                        "red_flags": result.get("red_flags", []),
-                        "departments": result.get("departments", []),
-                        "differential": result.get("differential", []),
-                        "profile_summary": result.get("profile_summary", []),
-                        "follow_up_question": result.get("follow_up_question"),
-                        "report_uuid": result.get("report_uuid"),
-                        "report_name": result.get("report_name"),
-                        "report_summary": result.get("report_summary"),
-                        "score": result.get("score"),
-                        "grade": result.get("grade"),
-                        "tool_steps": len(result.get("react_trace", [])),
-                    },
-                }
-            )
+                    continue
+                if evt is None:
+                    break
+                if evt["type"] == "token":
+                    answer_parts.append(evt["data"])
+                    yield _sse({"type": "token", "data": evt["data"]})
+                elif evt["type"] == "done":
+                    result = evt["data"]
+                elif evt["type"] == "error":
+                    yield _sse({"type": "error", "data": evt["data"]})
+                    return
         except Exception as exc:  # noqa: BLE001
             logger.exception("对话流处理失败")
             yield _sse({"type": "error", "data": f"{type(exc).__name__}: {exc}"})
+            return
+        finally:
+            if not producer.done():
+                producer.cancel()
+
+        if result is None:
+            yield _sse({"type": "error", "data": "编排未返回结果"})
+            return
+
+        answer = "".join(answer_parts)
+
+        async with SessionFactory() as db:
+            s_row = await _load_session(db, payload.session_uuid)
+            db.add(
+                ChatMessage(
+                    session_id=s_row.id,
+                    role="assistant",
+                    content=answer,
+                    model_name=result.get("model_used"),
+                )
+            )
+            await db.commit()
+
+        yield _sse(
+            {
+                "type": "done",
+                "data": {
+                    "agent_id": result.get("agent_id"),
+                    "intent": result.get("intent"),
+                    "model_used": result.get("model_used"),
+                    "retrieved_rules": result.get("retrieved_rules", []),
+                    "clinical_scope": result.get("clinical_scope"),
+                    "medicine_refs": result.get("medicine_refs", []),
+                    "consult_stage": result.get("consult_stage"),
+                    "urgency": result.get("urgency"),
+                    "red_flags": result.get("red_flags", []),
+                    "departments": result.get("departments", []),
+                    "differential": result.get("differential", []),
+                    "profile_summary": result.get("profile_summary", []),
+                    "follow_up_question": result.get("follow_up_question"),
+                    "report_uuid": result.get("report_uuid"),
+                    "report_name": result.get("report_name"),
+                    "report_summary": result.get("report_summary"),
+                    "score": result.get("score"),
+                    "grade": result.get("grade"),
+                    "tool_steps": len(result.get("react_trace", [])),
+                },
+            }
+        )
 
     return StreamingResponse(
         event_gen(),

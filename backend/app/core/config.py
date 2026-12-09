@@ -32,6 +32,12 @@ class AppSettings(BaseSettings):
     app_port: int = 8000
     cors_origins: str = "http://localhost:5173"
 
+    # 认证 / JWT
+    jwt_secret: str = "dev-secret-change-me-in-prod"
+    jwt_expire_minutes: int = 720
+    admin_initial_username: str = "admin"
+    admin_initial_password: str = "admin123"
+
     # MySQL
     mysql_host: str = "10.211.55.4"
     mysql_port: int = 3306

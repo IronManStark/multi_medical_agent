@@ -17,9 +17,6 @@
 
 | 表 | 代码 | 关键字段/说明 |
 |---|---|---|
-| patient | `patient.py::Patient` | 平台患者主索引（patient_no 唯一） |
-| admission | `patient.py::Admission` | 平台住院就诊（admission_no 唯一，FK patient） |
-| medical_document | `medical_document.py` | 平台侧文书键值（预留 ES 正文映射：es_index/es_doc_id） |
 | chat_session | `chat_session.py::ChatSession` | 会话：agent_id / model_name / **visit_no(绑定HIS住院号)** / patient_id |
 | chat_message | `chat_session.py::ChatMessage` | 消息：role / content / model_name |
 | qc_regulation_rule | `regulation.py` | 规范条文元数据（见 RAG 文档） |
@@ -27,6 +24,8 @@
 | qc_report_finding | `qc_report.py::QcReportFinding` | 报告缺陷明细（FK qc_report.id） |
 
 公共字段：所有业务表带 `id(BigInteger PK)`、`created_at`、`updated_at`（`base.py` 的 PkMixin/TimestampMixin）。
+
+患者主索引、住院就诊与文书正文不落平台库，统一通过 `visit_no` 从 HIS 只读库聚合，避免与院内主数据产生第二份副本。
 
 ### 2.1 qc_report / qc_report_finding
 

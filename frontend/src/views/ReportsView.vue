@@ -66,7 +66,10 @@
       <div v-if="detail" v-loading="detailLoading" class="detail-wrap">
         <div class="meta-bar">
           <el-tag :type="gradeType(detail.grade)" effect="dark">{{ detail.grade }} · {{ detail.score }}分</el-tag>
-          <span class="muted">{{ detail.department }} · 入院 {{ fmt(detail.admit_time) }} · 出院 {{ fmt(detail.discharge_time) }}</span>
+          <span class="muted">
+            {{ detail.department }} · 入院 {{ fmt(detail.admit_time) }} ·
+            出院 {{ fmt(detail.discharge_time) }}
+          </span>
         </div>
         <div v-if="detail.plan" class="plan-box">
           <div class="box-title">本次质检计划</div>

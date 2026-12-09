@@ -10,6 +10,7 @@ import {
   type ModelInfo,
   type PhysicalReportMeta,
 } from '@/api/platform'
+import { useAuthStore } from '@/stores/auth'
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -119,8 +120,13 @@ export const useChatStore = defineStore('chat', {
       const [agents, models] = await Promise.all([fetchAgents(), fetchModels()])
       this.agents = agents
       this.models = models
-      const firstEnabled = agents.find((a) => a.enabled)
-      if (firstEnabled) this.activeAgentId = firstEnabled.agent_id
+      // 默认选中「第一个当前用户有权限的 enabled Agent」（admin 拥有全部权限）
+      const auth = useAuthStore()
+      const allowed = agents.filter(
+        (a) => a.enabled && auth.hasMenu(`agent_${a.agent_id}`),
+      )
+      const first = allowed[0] ?? agents.find((a) => a.enabled) ?? agents[0]
+      if (first) this.activeAgentId = first.agent_id
       this._applyDefaultModel(models)
       await this.startFreshSession()
       this.booted = true
@@ -147,19 +153,20 @@ export const useChatStore = defineStore('chat', {
       if (target) this.activeModelName = target.name
     },
 
-    async switchAgent(agentId: string) {
+    async switchAgent(agentId: string): Promise<boolean> {
       const target = this.agents.find((a) => a.agent_id === agentId)
-      if (!target) return
+      if (!target) return false
       if (!target.enabled) {
         ElMessage.warning(`「${target.name}」尚未上线，敬请期待`)
-        return
+        return false
       }
-      if (this.sending) return
+      if (this.sending) return false
       this.activeAgentId = agentId
       // 切换 Agent 时清空住院/报告绑定
       this.boundVisit = null
       this.boundReport = null
       await this.startFreshSession()
+      return true
     },
 
     /** 绑定一次住院（患者+一次住院），并以该上下文新建会话 */
