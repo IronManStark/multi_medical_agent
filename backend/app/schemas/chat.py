@@ -1,4 +1,3 @@
-"""对话相关请求 / 响应模型。"""
 from pydantic import BaseModel, Field
 
 

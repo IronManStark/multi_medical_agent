@@ -1,4 +1,3 @@
-"""ORM 基类与公共字段。"""
 from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, func

@@ -1,10 +1,3 @@
-"""体检报告解读子图节点。
-
-链路：
-  load_report   按 report_uuid 读 PhysicalReport（解析文本是唯一事实源；支持跨轮沿用）
-  → extract     LLM 从真实解析文本誊抄指标 → 系统用参考范围确定性判读
-  → respond     整篇解读 或 针对报告追问（含多轮）
-"""
 import asyncio
 import json
 import logging
@@ -29,16 +22,14 @@ logger = logging.getLogger(__name__)
 
 WORKING_KEY = "physical_last_report"
 MAX_TEXT_FOR_EXTRACT = 18000
-LLM_TIMEOUT_SECONDS = 150  # 外部模型偶发长挂时，超时降级为确定性排版，避免用户无限等待
+LLM_TIMEOUT_SECONDS = 150
 
 
 def _build_model(model_name: str | None, temperature: float = 0.3):
-    # request_timeout 透传给 ChatOpenAI，限制单次调用最长等待
     return build_chat_model(model_name, temperature=temperature,
                             request_timeout=LLM_TIMEOUT_SECONDS)
 
 
-# ---------------------------------------------------------- 加载报告
 async def load_report_node(state: ReportGraphState) -> dict:
     report_id = state.get("report_id")
     if not report_id and state.get("session_uuid"):
@@ -87,7 +78,6 @@ async def load_report_node(state: ReportGraphState) -> dict:
     return {"report": report, "mode": "interpret" if wants_analysis else "qa"}
 
 
-# ---------------------------------------------------------- 指标抽取与判读
 async def extract_indicators_node(state: ReportGraphState) -> dict:
     report = state.get("report")
     if not report:
@@ -134,7 +124,6 @@ async def _extract_and_judge(state: ReportGraphState, parsed_text: str) -> tuple
     if not isinstance(raw_items, list):
         raw_items = []
 
-    # 确定性判读：系统按报告范围/参考库计算 status，LLM 不参与异常判定
     indicators: list[dict] = []
     seen: set[tuple[str, str]] = set()
     for item in raw_items[:120]:
@@ -169,11 +158,10 @@ async def _extract_and_judge(state: ReportGraphState, parsed_text: str) -> tuple
     return indicators, patient_sex
 
 
-# ---------------------------------------------------------- 生成回复
 async def respond_node(state: ReportGraphState) -> dict:
     report = state.get("report")
     if not report:
-        return {}  # load 节点已给出引导语
+        return {}
 
     from app.core.config import settings
     llm = _build_model(state.get("model_name"))
@@ -264,7 +252,6 @@ async def persist_node(state: ReportGraphState) -> dict:
     return {}
 
 
-# ------------------------------------------------------------------ 辅助
 def _history_messages(history):
     from langchain_core.messages import AIMessage, HumanMessage
     out = []

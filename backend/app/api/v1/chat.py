@@ -1,4 +1,3 @@
-"""会话与 SSE 流式对话接口。"""
 import asyncio
 import json
 import logging
@@ -24,8 +23,6 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 
 
 def _sse(event: dict) -> str:
-    # default=str 兜底：任何意外类型（datetime/未await对象等）转字符串，
-    # 绝不让 done 事件序列化失败导致整条 SSE 流被中断（浏览器表现为 net::ERR_ABORTED）
     return f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
 
 
@@ -34,7 +31,6 @@ async def create_session(
     payload: SessionCreateRequest,
     current_user: SysUser = Depends(get_current_user),
 ) -> ApiResponse:
-    # 专业 Agent 权限校验（admin 豁免）：用户只能开有权限的 Agent 会话
     if not current_user.is_admin:
         code = agent_permission_code(payload.agent_id)
         menus = await load_user_menus(current_user.id)
@@ -121,7 +117,6 @@ async def chat_stream(payload: ChatStreamRequest) -> StreamingResponse:
         result: dict | None = None
 
         async def produce() -> None:
-            # 编排流式产出 token / done；异常也压入队列统一处理
             try:
                 async for evt in orchestrator.run_stream(run_payload):
                     await queue.put(evt)
@@ -133,7 +128,6 @@ async def chat_stream(payload: ChatStreamRequest) -> StreamingResponse:
         producer = asyncio.create_task(produce())
         try:
             while True:
-                # 15 秒无产出则发 SSE 注释帧保活，防止浏览器/代理断连(ERR_ABORTED)
                 try:
                     evt = await asyncio.wait_for(queue.get(), timeout=15)
                 except asyncio.TimeoutError:

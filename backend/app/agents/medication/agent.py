@@ -1,12 +1,3 @@
-"""用药咨询 Agent：组装 LangGraph 子图并暴露为平台 Agent。
-
-图结构：
-  START
-    → parse_consult_intent  大模型意图识别 + 药品/疾病实体抽取（多轮指代消解）
-    → retrieve_medicine     药名确定性解析 / 疾病语义召回 + 说明书回表
-    → compose_reply         严格基于说明书资料生成回答
-  END
-"""
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.base import AgentDescriptor, BaseAgent

@@ -1,13 +1,3 @@
-"""住院病历时限性/完整性确定性预检。
-
-原则：时间差由系统计算（可验证事实），LLM 不做时间算术，只基于这些事实给结论。
-依据条文（与知识库 rule_code 对应）：
-  WB-007    入院记录 ≤ 入院后 24h
-  WB-008    首次病程记录 ≤ 入院后 8h
-  WB-022-3  主治医师首次查房记录 ≤ 入院后 48h
-  WB-020    出院记录 ≤ 出院后 24h
-  WB-022-6  抢救记录：抢救结束后 6h 内补记（库中无抢救结束时间，仅做存在性与标注提示）
-"""
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -18,17 +8,15 @@ from app.his.repository import HisDocumentMeta
 class DeadlineRule:
     category_key: str
     doc_label: str
-    rule_code: str             # 浙江2021评分表官方编码
-    national_code: str         # 对应国家规范条文
+    rule_code: str
+    national_code: str
     limit_hours: int
-    start_event: str           # admit / discharge
+    start_event: str
     deduction: float
-    veto: bool                 # 浙江表是否单项否决
+    veto: bool
     rule_text: str
 
 
-# 浙江2021口径：入院24h/首次病程8h/查房48h 超时各扣5分（非否决）；
-# 出院（死亡）记录24h 未完成 = 单项否决；抢救记录6h 未完成 = 单项否决
 DEADLINE_RULES = [
     DeadlineRule(
         "admission_record", "入院记录", "ZJ2021-02-R12", "WB-007", 24, "admit",
@@ -48,7 +36,6 @@ DEADLINE_RULES = [
     ),
 ]
 
-# 住院必须具备的核心文书类别（完整性检查）
 REQUIRED_CORE_CATEGORIES = {
     "admission_record": "入院记录",
     "first_progress": "首次病程记录",
@@ -64,25 +51,22 @@ def _fmt_dt(dt: datetime | None) -> str | None:
 def run_deadline_checks(
     visit: dict, documents: list[HisDocumentMeta]
 ) -> list[dict]:
-    """对一次住院做时限/签名/暂存类确定性检查，返回问题事实清单。"""
     findings: list[dict] = []
     admit = _parse(visit.get("admit_time"))
     discharge = _parse(visit.get("discharge_time"))
     in_hospital = visit.get("inhospital_status") != "已出院"
 
-    # 每个类别取首份已提交/有效文书
     first_by_cat: dict[str, HisDocumentMeta] = {}
     for doc in documents:
         if not doc.is_core:
             continue
         first_by_cat.setdefault(doc.category_key, doc)
 
-    # 1) 时限
     for rule in DEADLINE_RULES:
         start = admit if rule.start_event == "admit" else discharge
         doc = first_by_cat.get(rule.category_key)
         if rule.category_key == "discharge_record" and in_hospital:
-            continue  # 未出院不检查出院记录
+            continue
         event_label = "入院" if rule.start_event == "admit" else "出院"
         if start is None:
             findings.append(_issue(rule, "missing_baseline", doc,
@@ -102,7 +86,6 @@ def run_deadline_checks(
         delta = when - start
         limit = timedelta(hours=rule.limit_hours)
         if rule.start_event == "discharge" and delta < timedelta(0):
-            # 出院记录在出院手续办结前提前书写属医院常见做法，规范只约束"出院后24h内"，豁免
             continue
         if delta < timedelta(0):
             findings.append(_issue(
@@ -121,8 +104,6 @@ def run_deadline_checks(
                 over_hours=round((delta - limit).total_seconds() / 3600, 1),
             ))
 
-    # 2) 抢救记录存在性（浙江表 R82：未在抢救结束6小时内完成=单项否决；
-    #    库中无抢救结束时间，系统无法自动判定，列为人工核对）
     rescue_docs = [d for d in documents if d.category_key == "rescue_record"]
     for d in rescue_docs:
         findings.append({
@@ -133,14 +114,11 @@ def run_deadline_checks(
             "doc_name": d.doc_name,
             "case_time": _fmt_dt(d.case_time),
             "deduction": 10.0,
-            "veto": False,   # 人工核对项默认不计否决，核实超时后人工升级
+            "veto": False,
             "message": "存在抢救记录，需人工核对：是否在抢救结束后6小时内完成（浙江2021表：超时为单项否决）、"
                        "时间是否具体到分钟、与抢救医嘱是否一致",
         })
 
-    # 3) 核心文书仍为暂存
-    # （注：该 HIS 的 sign_date/sign_physicians 全库为空，电子签名在其他系统，
-    #  不基于这两个字段做签名判空，避免 100% 误报）
     for d in documents:
         if d.is_core and d.save_status == 0:
             findings.append({
@@ -152,9 +130,6 @@ def run_deadline_checks(
                 "message": f"{d.doc_name} 仍为暂存状态，未正式提交",
             })
 
-    # 4) 完整性：必需类别缺失（未出院时豁免出院记录）
-    # 浙江2021对应：首次病程录缺失 R43(扣5)、日常病程缺失 R64(扣2/处)、
-    # 出院记录缺失 R112(否决)；入院记录缺失按 R12 时限项口径(扣5)
     MISSING_MAP = {
         "admission_record": ("ZJ2021-02-R12", 5.0, False),
         "first_progress": ("ZJ2021-03-R43", 5.0, False),

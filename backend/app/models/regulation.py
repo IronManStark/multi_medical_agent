@@ -1,8 +1,3 @@
-"""质控规范条文（版本化知识库的关系型元数据）。
-
-向量正文在 Milvus；MySQL 保存条文的来源、版本、章节、分值、生效状态等，
-便于后台维护、审计与按版本回溯。唯一键 (rule_code, version)。
-"""
 from sqlalchemy import Boolean, Index, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 

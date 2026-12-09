@@ -1,4 +1,3 @@
-"""RAG 检索器：把用户问题向量化后从质控规范库召回相关条文。"""
 import logging
 
 from app.llm.embedder import embedding_ready, get_embedder

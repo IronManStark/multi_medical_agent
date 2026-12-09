@@ -1,4 +1,3 @@
-"""MySQL 异步引擎与会话工厂（患者 / 住院 / 文书元数据 / 会话）。"""
 from collections.abc import AsyncGenerator
 
 from sqlalchemy import text
@@ -33,7 +32,7 @@ async def ping_mysql() -> dict:
         async with engine.connect() as conn:
             version = (await conn.execute(text("SELECT VERSION()"))).scalar_one()
         return {"status": "ok", "version": version}
-    except Exception as exc:  # noqa: BLE001 - 探活需把任何异常转为状态
+    except Exception as exc:  # noqa: BLE001
         return {"status": "error", "detail": f"{type(exc).__name__}: {exc}"}
 
 

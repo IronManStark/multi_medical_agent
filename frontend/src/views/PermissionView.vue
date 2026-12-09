@@ -129,11 +129,9 @@ async function onSave() {
     await setUserMenus(current.value.id, checkedCodes.value)
     ElMessage.success('权限已保存')
     await load()
-    // 重新选中该用户
     const target = users.value.find((u) => u.id === current.value!.id)
     if (target) onSelectUser(target)
   } catch {
-    // 拦截器提示
   } finally {
     saving.value = false
   }

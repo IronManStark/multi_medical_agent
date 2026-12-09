@@ -49,7 +49,7 @@ cp .env.example .env          # 填入真实连接信息与 LLM key
 
 # 前端（frontend/）
 npm install
-npm run dev                    # :5173
+npm run dev                    # :5066
 ```
 
 ## 4. 虚拟机 Milvus 部署

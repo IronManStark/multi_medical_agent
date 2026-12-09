@@ -1,11 +1,5 @@
-"""HIS 文书类型归类。
-
-HIS 里文书名带年份/科室模板后缀（如"入院记录【内科通用-2024】"），
-用关键词归一到稳定类别，供：核心文书筛选、时限检查、完整性检查使用。
-"""
 from dataclasses import dataclass
 
-# 医生病历核心文书（质检正文重点），按优先级排序
 CORE_DOC_PATTERNS: list[tuple[str, str]] = [
     ("admission_record", "入院记录"),
     ("first_progress", "首次病程"),
@@ -20,7 +14,6 @@ CORE_DOC_PATTERNS: list[tuple[str, str]] = [
     ("consent", "知情同意|同意书|告知书"),
 ]
 
-# 护理/评估/事务类（不计入医生病历正文质检，仅在完整性统计时呈现）
 NON_CORE_HINTS = (
     "护理", "评估表", "评估单", "评估及治疗", "健康教育", "通知单", "须知",
     "体温单", "医嘱单", "申请单", "高拍", "自理能力", "风险筛查", "监控记录",
@@ -36,7 +29,6 @@ class DocCategory:
 
 
 def classify(doc_name: str | None) -> DocCategory:
-    """把 HIS 文书名归一为类别。"""
     import re
 
     name = doc_name or ""

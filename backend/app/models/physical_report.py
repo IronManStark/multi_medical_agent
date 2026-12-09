@@ -1,9 +1,3 @@
-"""体检报告解读相关 ORM 模型。
-
-- PhysicalReport：用户上传报告的元数据、解析正文、指标结构化结果与解读结论；
-- LabReference：检验指标参考范围知识库（运营/医务维护，解读时确定性匹配，
-  范围口径以该表与报告自带参考范围为准，LLM 不自行编范围）。
-"""
 from sqlalchemy import JSON, Boolean, Float, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,7 +23,6 @@ class PhysicalReport(Base, PkMixin, TimestampMixin):
     parse_warnings: Mapped[list] = mapped_column(JSON, default=list, comment="解析提示（如只识别前N页）")
     parsed_text: Mapped[str] = mapped_column(Text, comment="真实抽取的报告纯文本（唯一事实源）")
 
-    # 解读产物
     indicators: Mapped[list] = mapped_column(JSON, default=list, comment="结构化指标数组")
     abnormal_count: Mapped[int] = mapped_column(Integer, default=0, comment="异常指标数")
     analysis_md: Mapped[str | None] = mapped_column(Text, comment="解读结论 Markdown")

@@ -1,11 +1,3 @@
-"""Planning 节点：把"住院级质检"任务拆解为可执行的维度检查计划。
-
-计划分两层：
-- 确定性层（系统必查）：时限、完整性、暂存——由代码保证；
-- 语义层（LLM 规划）：结合本次住院的文书构成与标签（手术/输血/危重等），
-  动态决定重点检查维度（一致性、知情同意、诊疗闭环、拷贝复制等），
-  无 LLM 时使用内置默认维度。
-"""
 import json
 import logging
 
@@ -16,7 +8,6 @@ from app.llm.factory import build_chat_model
 
 logger = logging.getLogger(__name__)
 
-# 默认语义检查维度（与知识库 check_dimension 对齐）
 DEFAULT_DIMENSIONS = [
     {
         "key": "consistency",
@@ -60,7 +51,6 @@ async def plan_node(state: QcGraphState) -> dict:
     scope = state.get("clinical_scope")
     bundle = state.get("qc_bundle")
 
-    # 非住院质检不需要质检计划
     if state.get("intent") != "quality_check" or not bundle:
         return {"plan": None}
 
@@ -89,7 +79,6 @@ async def plan_node(state: QcGraphState) -> dict:
         except Exception as exc:  # noqa: BLE001
             logger.warning("规划节点降级为默认维度: %s", exc)
 
-    # 降级：默认维度 + 按病例标签挑选重点
     flags = _derive_flags(case_hint)
     return {
         "plan": {
@@ -124,7 +113,6 @@ def _safe_json(text: str | None) -> dict | None:
     if not text:
         return None
     t = text.strip()
-    # 去掉可能的 ```json 围栏
     if t.startswith("```"):
         t = t.strip("`")
         t = t[t.find("{") : t.rfind("}") + 1] if "{" in t else t

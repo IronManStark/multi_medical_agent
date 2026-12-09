@@ -1,4 +1,3 @@
-"""Elasticsearch 异步客户端（文书详情正文存储，服务端 8.5.x）。"""
 from elasticsearch import AsyncElasticsearch
 
 from app.core.config import settings

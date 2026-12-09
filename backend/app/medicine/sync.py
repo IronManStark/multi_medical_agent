@@ -1,14 +1,3 @@
-"""药品知识库 → Milvus 向量同步服务。
-
-策略：「一药一向量」。kg_medicine_detail 约 3.1 万药品 / 106 万属性行，
-鉴别、检查、含量测定等药学检验段不进入语义文本（患者咨询不查、只增噪声），
-每药仅拼装名称/别名/分类/简介/适应病症/用法要点。
-
-特性：
-- 幂等：主键 entity_id upsert，可随时全量重跑，不产生重复；
-- 批处理：分页扫描 + 分批嵌入/写入，内存与 MySQL 负载平稳；
-- 可观测：进程内同步状态（供 /medicine-kb/status 查询，API 触发时可见进度）。
-"""
 import asyncio
 import logging
 import time
@@ -22,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 EMBED_BATCH = 64
 
-# 进程内同步状态（单实例部署足够；重启后回到 idle）
 sync_state: dict = {
     "running": False,
     "total": 0,
@@ -46,7 +34,6 @@ def get_sync_status() -> dict:
 
 
 def _to_store_row(profile: dict) -> dict | None:
-    # 类目骨架实体（仅名称/分类，无任何可答正文）不入向量库，避免疾病检索被其名称强匹配占位
     if not has_answerable_content(profile):
         return None
     sections = profile.get("sections", {})
@@ -63,7 +50,6 @@ def _to_store_row(profile: dict) -> dict | None:
 
 
 async def rebuild_medicine_vectors() -> dict:
-    """全量重建药品向量（幂等）。并发触发时直接拒绝，避免重入。"""
     if sync_state["running"]:
         return {"ok": False, "reason": "sync_already_running", **sync_state}
     if not embedding_ready():
@@ -110,18 +96,15 @@ async def rebuild_medicine_vectors() -> dict:
                     skipped_skeletons.append(profile["entity_id"])
             if len(pending_rows) >= EMBED_BATCH:
                 await flush()
-                # 让出事件循环，API 触发时状态查询/心跳不被饿死
                 await asyncio.sleep(0)
         await flush()
 
-        # 清理历史同步写入的骨架向量（首次全量同步曾纳入 2.6 万类目节点）
         if skipped_skeletons:
             deleted = 0
             for i in range(0, len(skipped_skeletons), 500):
                 deleted += _store.delete_by_ids(skipped_skeletons[i : i + 500])
             logger.info("已清理类目骨架向量 %s 条", deleted)
 
-        # flush 后 num_entities 统计才准确（upsert/delete 未 flush 时计数不准）
         try:
             from pymilvus import Collection
 

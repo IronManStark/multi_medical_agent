@@ -1,4 +1,3 @@
-"""鉴权依赖：解析 JWT、菜单权限校验、管理员校验。"""
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -50,8 +49,6 @@ async def get_current_user(
 
 
 def require_permission(code: str):
-    """依赖工厂：校验当前用户拥有指定菜单权限码（admin 豁免）。"""
-
     async def _check(user: SysUser = Depends(get_current_user)) -> SysUser:
         if user.is_admin:
             return user

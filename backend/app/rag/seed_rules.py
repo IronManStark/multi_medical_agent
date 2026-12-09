@@ -1,15 +1,4 @@
-"""质控规范初始条文（种子数据）。
-
-口径说明：
-- writing_basic：摘自《病历书写基本规范》（卫医政发〔2010〕11 号）公开条文；
-- national_emr：摘自《电子病历应用管理规范（试行）》（国卫办医发〔2017〕8 号）；
-- zhejiang_score：评分维度模板，need_confirm=True，分值留空，
-  需医院用官方《浙江省住院病历质量检查评分表》逐条核对替换；
-- hospital_internal：院内规则模板，由医院质控科补充。
-"""
-
 SEED_RULES: list[dict] = [
-    # ============ 一、病历书写基本规范（2010） ============
     {
         "rule_code": "WB-003",
         "source": "writing_basic",
@@ -150,7 +139,6 @@ SEED_RULES: list[dict] = [
         "severity": "B",
         "check_dimension": "format",
     },
-    # ============ 二、国家电子病历管理规范（2017 试行） ============
     {
         "rule_code": "EMR-2017-08",
         "source": "national_emr",
@@ -185,7 +173,6 @@ SEED_RULES: list[dict] = [
         "severity": "B",
         "check_dimension": "completeness",
     },
-    # ============ 三、浙江省住院病历质量检查评分表（模板·待核对） ============
     {
         "rule_code": "ZJ-TPL-01",
         "source": "zhejiang_score",
@@ -240,7 +227,6 @@ SEED_RULES: list[dict] = [
         "check_dimension": "consent",
         "need_confirm": True,
     },
-    # ============ 四、医院内部质控规则（模板） ============
     {
         "rule_code": "HOS-TPL-01",
         "source": "hospital_internal",

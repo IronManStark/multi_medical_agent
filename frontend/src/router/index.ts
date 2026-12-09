@@ -11,7 +11,7 @@ const router = createRouter({
     },
     {
       path: '/',
-      component: () => import('@/layouts/HarnessLayout.vue'),
+      component: () => import('@/layouts/MainLayout.vue'),
       redirect: '/chat',
       children: [
         { path: 'chat', name: 'chat', component: () => import('@/views/ChatView.vue'), meta: { menu: 'chat' } },
@@ -28,13 +28,11 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
-  // 已有 token 但用户信息未加载时，先恢复登录态
   if (auth.token && !auth.user) {
     await auth.restore()
   }
 
   if (to.name === 'login') {
-    // 已登录访问登录页则回首页
     if (auth.isLoggedIn) return { name: 'chat' }
     return true
   }
@@ -43,12 +41,10 @@ router.beforeEach(async (to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  // 管理员专属页面
   if (to.meta.admin && !auth.isAdmin) {
     return { name: 'chat' }
   }
 
-  // 功能菜单权限（后端接口同样会校验，此处仅做体验层拦截）
   const menu = to.meta.menu as string | undefined
   if (menu && !auth.hasMenu(menu)) {
     return { name: 'chat' }

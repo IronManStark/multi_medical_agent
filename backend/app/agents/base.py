@@ -1,4 +1,3 @@
-"""Agent 抽象协议：平台上每个专业 Agent 都实现该接口。"""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -13,12 +12,6 @@ class AgentDescriptor:
 
 
 class BaseAgent(ABC):
-    """所有专业 Agent 的基类。
-
-    每个 Agent 自带一个编译后的 LangGraph 子图，
-    由平台级 Orchestrator 统一路由调度。
-    """
-
     descriptor: AgentDescriptor
 
     @property
@@ -31,5 +24,4 @@ class BaseAgent(ABC):
 
     @abstractmethod
     def build_graph(self):
-        """返回编译后的 LangGraph 可执行图。"""
         ...

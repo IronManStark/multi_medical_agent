@@ -1,4 +1,3 @@
-"""密码哈希：PBKDF2-SHA256（标准库，加盐 + 高迭代，避免 bcrypt 的 C 扩展编译依赖）。"""
 import hashlib
 import secrets
 
@@ -7,7 +6,6 @@ _ALGORITHM = "sha256"
 
 
 def hash_password(password: str) -> str:
-    """返回 'pbkdf2_sha256$<iterations>$<salt_hex>$<hash_hex>' 格式的哈希串。"""
     salt = secrets.token_bytes(16)
     dk = hashlib.pbkdf2_hmac(
         _ALGORITHM, password.encode("utf-8"), salt, _ITERATIONS

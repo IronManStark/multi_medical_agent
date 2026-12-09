@@ -1,4 +1,3 @@
-"""住院级质检 bundle 装配：患者信息 + 全部文书元数据 + 核心文书正文 + 确定性预检。"""
 import logging
 from collections import Counter
 
@@ -14,7 +13,6 @@ from app.his.repository import (
 
 logger = logging.getLogger(__name__)
 
-# 核心正文喂给模型时的类别优先级（入院/首次病程/查房/病程/抢救/手术/出院在前）
 CONTENT_PRIORITY = [
     "admission_record",
     "first_progress",
@@ -40,7 +38,6 @@ async def build_visit_bundle(visit_no: str, include_content: bool = True) -> dic
     documents = await list_visit_documents(visit_no)
     findings = run_deadline_checks(visit, documents)
 
-    # 类别统计
     category_counter = Counter(d.category_label for d in documents)
     core_docs = [d for d in documents if d.is_core and d.content_length > 0]
 
@@ -58,9 +55,7 @@ async def build_visit_bundle(visit_no: str, include_content: bool = True) -> dic
         ordered_ids = [d.med_record_id for d in ordered]
         order_index = {mid: i for i, mid in enumerate(ordered_ids)}
         raw_contents = await get_document_contents(visit_no, ordered_ids)
-        # 按类别优先级（同类别按填写时间先后）排序
         raw_contents.sort(key=lambda c: order_index.get(c.med_record_id, 99))
-        # 总量控制：按优先级保前留后（前部文书通常含诊断与核心病史）
         used = 0
         kept: list[HisDocumentContent] = []
         for c in raw_contents:

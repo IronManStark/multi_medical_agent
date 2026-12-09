@@ -1,7 +1,3 @@
-"""HIS 只读仓储：住院检索、文书清单、正文聚合。
-
-所有查询都走 visit_no 索引（emr_blws_med_record 617 万行，禁止全表扫描）。
-"""
 import logging
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -17,9 +13,7 @@ logger = logging.getLogger(__name__)
 SEX_MAP = {1: "男", 2: "女"}
 INHOSPITAL_MAP = {0: "在院", 1: "预出院", 2: "已出院"}
 
-# 单份文书正文字数上限（超长按尾部截断，保留主诉/病史/诊断等前部信息）
 PER_DOC_CHAR_LIMIT = 3000
-# 单次质检喂给模型的文书正文总字数上限
 TOTAL_CONTENT_CHAR_LIMIT = 24000
 
 
@@ -31,12 +25,12 @@ class HisDocumentMeta:
     category_label: str
     is_core: bool
     record_time: datetime | None
-    case_time: datetime | None      # 医生填写时间（时限依据）
+    case_time: datetime | None
     sign_date: datetime | None
     author: str | None
-    save_status: int | None         # 0暂存 1提交
+    save_status: int | None
     signed: bool
-    content_length: int             # 解析正文字数
+    content_length: int
 
 
 @dataclass
@@ -75,7 +69,6 @@ def _visit_dict(v: HisPatientVisit) -> dict:
 
 
 async def search_visits(keyword: str, limit: int = 10) -> list[dict]:
-    """按住院号 / 病案号 / 姓名检索最近住院记录。"""
     kw = keyword.strip()
     if not kw:
         return []
@@ -124,7 +117,6 @@ async def get_visit(visit_no: str) -> dict | None:
 
 
 async def list_visit_documents(visit_no: str) -> list[HisDocumentMeta]:
-    """列出某次住院全部有效(del=0)文书，带类别与正文字数。"""
     async with HisSessionFactory() as session:
         docs = (
             (
@@ -180,7 +172,6 @@ async def list_visit_documents(visit_no: str) -> list[HisDocumentMeta]:
 async def get_document_contents(
     visit_no: str, med_record_ids: list[str]
 ) -> list[HisDocumentContent]:
-    """取文书正文：data 表 content 优先，缺失时回退主表 content/original_content。"""
     if not med_record_ids:
         return []
     async with HisSessionFactory() as session:
@@ -216,7 +207,6 @@ async def get_document_contents(
             meta = records.get(med_id)
             if meta is None:
                 continue
-            # 1) data 表解析正文；2) 主表 content；3) 主表 original_content
             body = (
                 data_map.get(med_id)
                 or (meta.content or "").strip()

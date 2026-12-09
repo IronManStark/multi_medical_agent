@@ -1,10 +1,3 @@
-"""诊疗知识加载与确定性规则引擎。
-
-- 红旗急症规则：组内 AND（空格）、组间 OR（|）；
-- 症状→科室路由：关键词/别名包含即得分，取优先级最高者；
-- 问诊模板：按主诉关键词选模板（ALL 为通用基线），计算病史缺口；
-- 全量读取后做短 TTL 内存缓存，规则库维护后最多 60 秒自动生效，也可手动刷新。
-"""
 import logging
 import time
 from dataclasses import dataclass, field
@@ -30,7 +23,7 @@ class RedFlagRule:
     rule_code: str
     title: str
     level: str
-    groups: list[list[str]]   # 组内 AND；任一组全命中即触发
+    groups: list[list[str]]
     advice: str
     dept_hint: str | None
 
@@ -38,7 +31,7 @@ class RedFlagRule:
 @dataclass
 class RouteRule:
     keyword: str
-    terms: list[str]          # 主词 + 别名
+    terms: list[str]
     dept_code: str
     priority: int
 
@@ -133,7 +126,6 @@ async def get_knowledge(force: bool = False) -> KnowledgeBundle:
             )).scalars().all()
             bundle.diseases = list(disease_rows)
     except Exception as exc:  # noqa: BLE001
-        # 知识库未初始化/不可用时不阻断对话：保留空规则集，由上层走纯 LLM 降级
         logger.warning("诊疗知识加载失败，使用空规则集降级: %s", exc)
         if _bundle is not None:
             return _bundle
@@ -154,17 +146,12 @@ def _split_terms(main: str | None, aliases: str | None) -> list[str]:
 
 
 def _parse_groups(raw: str | None) -> list[list[str]]:
-    """`胸痛 AND 大汗|压榨样 AND 胸痛` → [['胸痛','大汗'], ['压榨样','胸痛']]。
-
-    兼容中文顿号分隔的组；组内允许用 AND/空格/逗号连接。
-    """
     if not raw:
         return []
     groups: list[list[str]] = []
     for chunk in raw.replace("｜", "|").split("|"):
         terms = [t.strip() for t in chunk.replace("AND", " ").replace("and", " ")
                  .replace("，", " ").replace("、", " ").split() if t.strip()]
-        # 无 AND 的整串也视为一个词
         if not terms and chunk.strip():
             terms = [chunk.strip()]
         if terms:
@@ -172,9 +159,6 @@ def _parse_groups(raw: str | None) -> list[list[str]]:
     return groups
 
 
-# ---------------------------------------------------------------- 匹配器
-
-# 规则多为规范术语，用户常用口语；命中时把口语说法等价到规范术语（仅扩展高频安全词）
 _COLLOQUIAL_MAP: dict[str, tuple[str, ...]] = {
     "腹泻": ("拉肚子", "拉稀", "跑肚"),
     "胸痛": ("心口疼", "胸口疼", "胸口痛"),
@@ -195,10 +179,6 @@ _NEGATION_CHARS = set("没无未否非")
 
 
 def _term_positively_present(term: str, text: str) -> bool:
-    """B 级规则用：要求至少一次命中不被近邻否定词修饰。
-
-    处理"没便血""无呕血""不发热""否认胸痛"等陈述，避免把否认病史误报为风险。
-    """
     candidates = [term, *_COLLOQUIAL_MAP.get(term, ())]
     for cand in candidates:
         start = 0
@@ -214,11 +194,6 @@ def _term_positively_present(term: str, text: str) -> bool:
 
 
 def match_red_flags(text: str, bundle: KnowledgeBundle) -> list[RedFlagRule]:
-    """返回命中的红旗规则。
-
-    - A 级（立即急诊）：宁枉勿纵，出现关键词即命中，不做否定词排除；
-    - B 级（高危警示）：剔除"没/无/未/否认"修饰下的命中，减少误报噪音。
-    """
     if not text:
         return []
     hits = []
@@ -232,10 +207,6 @@ def match_red_flags(text: str, bundle: KnowledgeBundle) -> list[RedFlagRule]:
 
 
 def route_departments(text: str, bundle: KnowledgeBundle, top_k: int = 3) -> list[dict]:
-    """按症状路由规则给出科室候选（优先级降序，同分按命中词长度）。
-
-    返回 [{"dept_code", "priority", "matched": 命中词}]，已按科室去重。
-    """
     scored: dict[str, dict] = {}
     for rule in bundle.routes:
         matched_term = next((t for t in rule.terms if t in text), None)
@@ -257,7 +228,6 @@ def route_departments(text: str, bundle: KnowledgeBundle, top_k: int = 3) -> lis
 
 
 def select_template_fields(chief_text: str, bundle: KnowledgeBundle) -> list[TemplateField]:
-    """按主诉选模板字段：ALL 基线 + 首个命中的专科主诉模板（字段去重，保序）。"""
     fields = [f for f in bundle.templates if f.scope_keyword == "ALL"]
     seen_scopes = {"ALL"}
     for f in bundle.templates:
@@ -266,7 +236,6 @@ def select_template_fields(chief_text: str, bundle: KnowledgeBundle) -> list[Tem
         if f.scope_keyword and f.scope_keyword in chief_text:
             fields.append(f)
             seen_scopes.add(f.scope_keyword)
-    # 同字段码去重（专科模板优先）
     deduped: dict[str, TemplateField] = {}
     for f in fields:
         deduped.setdefault(f.field_code, f)

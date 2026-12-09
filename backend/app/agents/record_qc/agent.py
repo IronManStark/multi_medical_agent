@@ -1,16 +1,3 @@
-"""病历文书质检 Agent：组装 LangGraph 子图并暴露为平台 Agent。
-
-图结构：
-  START
-    → understand_intent     意图识别（rule_query / quality_check / general）
-    → react_tools           ReAct：自主 function calling 解析住院/调 HIS 数据
-    → retrieve_regulations  RAG：Milvus 向量召回质控规范条文
-    → aggregate_context     聚合"患者+一次住院"bundle（文书元数据/正文/确定性预检）
-    → make_plan             Planning：按病例特征生成维度检查计划（仅质检意图）
-    → generate_answer       结论生成（注入历史记忆+计划+条文+预检+文书正文）
-    → persist_report        结构化报告与评分落库（仅质检意图）
-  END
-"""
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.base import AgentDescriptor, BaseAgent

@@ -1,4 +1,3 @@
-"""平台元数据：Agent 列表、可用模型列表、LLM 配置管理。"""
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.agents import list_agents
@@ -30,7 +29,6 @@ async def get_models() -> ApiResponse:
 async def read_llm_config(
     _=Depends(require_permission("health")),
 ) -> ApiResponse:
-    """读取 LLM 配置（api_key 掩码，不回传明文）。"""
     return ApiResponse.ok(get_llm_config())
 
 
@@ -38,7 +36,6 @@ async def read_llm_config(
 async def update_llm_config(
     payload: LlmConfigPayload, _=Depends(require_permission("health"))
 ) -> ApiResponse:
-    """更新 LLM 配置：写回 .env 并热生效，无需重启。"""
     try:
         data = save_llm_config(payload)
     except ValueError as exc:
@@ -50,6 +47,5 @@ async def update_llm_config(
 async def test_llm_config(
     cfg: LlmModelConfig, _=Depends(require_permission("health"))
 ) -> ApiResponse:
-    """测试单个模型端点的连通性（不保存）。"""
     result = await test_llm_connection(cfg)
     return ApiResponse.ok(result)

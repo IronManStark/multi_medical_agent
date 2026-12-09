@@ -1,8 +1,3 @@
-"""药品知识库只读连接（knowledge_search_center_prod）。
-
-第三方知识库与平台业务库物理隔离：独立 engine / 连接池，
-应用侧只做 SELECT，不建表、不写入、不更新。
-"""
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,

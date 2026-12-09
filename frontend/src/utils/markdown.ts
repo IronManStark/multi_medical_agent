@@ -6,7 +6,6 @@ marked.setOptions({
   gfm: true,
 })
 
-/** 把 Markdown 渲染为经过 XSS 消毒的 HTML。 */
 export function renderMarkdown(text: string): string {
   const raw = marked.parse(text, { async: false }) as string
   return DOMPurify.sanitize(raw, {

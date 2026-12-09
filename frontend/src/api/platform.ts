@@ -16,7 +16,6 @@ export interface ModelInfo {
   is_default?: boolean
 }
 
-// ========== LLM 配置管理 ==========
 export interface LlmModelConfig {
   name: string
   model: string
@@ -118,7 +117,6 @@ export const fetchAgents = () => http.get<unknown, AgentInfo[]>('/meta/agents')
 export const fetchModels = () => http.get<unknown, ModelInfo[]>('/meta/models')
 export const fetchHealth = () => http.get<unknown, HealthReport>('/health')
 
-// ========== 药品知识库向量同步（medicine_kb / Milvus） ==========
 export interface MedicineKbStatus {
   mysql_total: number
   milvus_total: number
@@ -139,7 +137,6 @@ export const fetchMedicineKbStatus = () =>
 export const triggerMedicineKbSync = () =>
   http.post<unknown, { started: boolean; reason?: string }>('/medicine-kb/sync')
 
-// ========== 智能问诊诊疗知识库（clin_* 表 / clin_disease_kb / clin_guideline_kb） ==========
 export interface ConsultKbStatus {
   mysql: {
     departments: number
@@ -183,7 +180,6 @@ export const searchKnowledge = (q: string, top_k = 5) =>
     params: { q, top_k },
   })
 
-// ========== 质控引擎机器规则（qc_rule / qc_engine_rules 集合） ==========
 export interface EngineRuleItem {
   rule_code: string
   rule_name: string
@@ -327,7 +323,6 @@ export const openChatSession = (agentId: string, visitNo?: string | null) =>
     },
   )
 
-// ========== 体检报告上传与解析 ==========
 export interface PhysicalReportMeta {
   report_uuid: string
   file_name: string
@@ -372,7 +367,6 @@ export async function uploadPhysicalReport(
 ): Promise<PhysicalReportMeta> {
   const form = new FormData()
   form.append('file', file)
-  // 上传与 OCR 可能较慢，使用 XHR 以支持进度回调
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/api/v1/physical-reports/upload')
@@ -397,9 +391,6 @@ export async function uploadPhysicalReport(
 export const fetchPhysicalReport = (uuid: string) =>
   http.get<unknown, PhysicalReportMeta>(`/physical-reports/${uuid}`)
 
-/**
- * SSE 流式对话：fetch + ReadableStream 逐块解析 text/event-stream。
- */
 export async function streamChat(
   params: {
     session_uuid: string

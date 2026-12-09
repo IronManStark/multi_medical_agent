@@ -1,4 +1,3 @@
-"""结构化质检报告查询接口。"""
 from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas.common import ApiResponse

@@ -1,8 +1,3 @@
-"""HIS 只读数据库连接（db_emr_zhangzhou）。
-
-与平台业务库(medical_agent)物理隔离：独立 engine / session，
-应用侧只做 SELECT，不建表、不写入。
-"""
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,

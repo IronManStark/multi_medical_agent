@@ -1,8 +1,3 @@
-"""疾病知识 → Milvus（clin_disease_kb）向量同步服务。
-
-数据源：MySQL clin_disease（运营维护），一疾病一向量，主键 disease_code 幂等 upsert。
-语义文本 = 名称/别名/科室 + 典型症状 + 简介 + 警示表现 + 检查方向。
-"""
 import asyncio
 import logging
 import time
@@ -64,7 +59,6 @@ async def rebuild_disease_vectors() -> dict:
         if not _store.ensure_collection():
             raise RuntimeError("Milvus clin_disease_kb 集合初始化失败")
 
-        # 延迟导入避免循环依赖
         from app.clinical.knowledge import get_knowledge
         kb = await get_knowledge()
 
@@ -95,7 +89,6 @@ async def rebuild_disease_vectors() -> dict:
             sync_state["done"] = min(i + EMBED_BATCH, len(rows))
             await asyncio.sleep(0)
 
-        # 标记 MySQL embedded
         async with SessionFactory() as session:
             for d in diseases:
                 d.embedded = True

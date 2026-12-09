@@ -1,4 +1,3 @@
-"""结构化质检报告与缺陷明细（可归档、可统计、可整改跟踪）。"""
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 

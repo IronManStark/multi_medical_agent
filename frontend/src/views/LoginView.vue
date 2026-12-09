@@ -3,8 +3,8 @@
     <div class="login-card">
       <div class="login-brand">
         <el-icon :size="34"><FirstAidKit /></el-icon>
-        <h1>医疗健康智能体平台</h1>
-        <p>Multi-Agent · Harness</p>
+        <h1>医疗健康多功能智能体平台</h1>
+        <p>多智能体 · 一体化医疗服务平台</p>
       </div>
       <el-form
         :model="form"
@@ -63,7 +63,6 @@ async function onSubmit() {
       const redirect = (route.query.redirect as string) || '/chat'
       router.replace(redirect)
     } catch {
-      // 错误信息由 http 拦截器统一提示
     } finally {
       loading.value = false
     }

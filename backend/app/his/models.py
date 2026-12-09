@@ -1,11 +1,3 @@
-"""HIS 真实表的只读 ORM 映射（字段名/类型严格按 information_schema 核对）。
-
-- emr_patient_basic_info：一行 = 患者一次住院（visit_no 唯一）
-- emr_blws_med_record：文书元数据（正文 content/original_content 也在该表，但实际为空）
-- emr_blws_med_record_data：文书解析正文（按 med_record_id 关联）
-
-只读用途，独立 Base，不参与平台库 create_all。
-"""
 from datetime import datetime
 
 from sqlalchemy import JSON, BigInteger, DateTime, Integer, String, Text
@@ -17,7 +9,6 @@ class HisBase(DeclarativeBase):
 
 
 class HisPatientVisit(HisBase):
-    """emr_patient_basic_info：患者本次住院基本信息。"""
 
     __tablename__ = "emr_patient_basic_info"
 
@@ -56,7 +47,6 @@ class HisPatientVisit(HisBase):
 
 
 class HisMedRecord(HisBase):
-    """emr_blws_med_record：文书记录（元数据为主）。"""
 
     __tablename__ = "emr_blws_med_record"
 
@@ -90,11 +80,6 @@ class HisMedRecord(HisBase):
 
 
 class HisMedRecordData(HisBase):
-    """emr_blws_med_record_data：文书解析正文。
-
-    注意：该表由 HIS ETL 维护，结构曾发生过变更（original_content 列已被移除），
-    正文只取 content；主表 emr_blws_med_record 仍保留 content/original_content 作兜底。
-    """
 
     __tablename__ = "emr_blws_med_record_data"
 

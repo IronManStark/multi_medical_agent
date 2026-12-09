@@ -1,12 +1,3 @@
-"""智能问诊子图节点。
-
-链路：
-  emergency_gate   确定性红旗安全闸（A 级立即短路；B 级挂强提醒）
-  → intake_struct  LLM 急症辅判 + 主诉/病史结构化并入跨轮档案
-  → gap_interview  按模板做病史缺口追问（≤3 轮，用户可要求直接出建议）
-  → retrieve       疾病语义召回 + 指南召回 + 症状→科室确定性路由
-  → assess         LLM 结构化鉴别评估，Python 统一排版（不确诊/不开药）
-"""
 import json
 import logging
 
@@ -33,7 +24,6 @@ _guideline_store = ClinGuidelineStore()
 MAX_INTERVIEW_ROUNDS = 3
 PROFILE_STATE_KEY = "consult_profile"
 
-# 报告流式生成：把结构化评估结果润色为通俗 Markdown 小结（严格保真、不虚构）
 ASSESS_REPORT_SYSTEM_PROMPT = (
     "你是资深全科医生的诊前问诊助手，负责把结构化的鉴别评估结果整理成一份"
     "通俗、准确、结构清晰的中文问诊小结。\n"
@@ -63,12 +53,7 @@ _SKIP_INTERVIEW_KW = ("直接", "不用问", "别问了", "挂什么科", "看�
                       "什么科", "直接建议", "直接说结论", "快点")
 
 
-# ---------------------------------------------------------- 安全闸
 async def emergency_gate_node(state: ConsultGraphState) -> dict:
-    """确定性红旗规则匹配（在 LLM 之前执行，A 级零延迟短路）。
-
-    同时从 Redis 读入跨轮问诊档案，供后续节点使用。
-    """
     profile = dict(state.get("profile") or {})
     if state.get("session_uuid") and not profile:
         working = await load_working_state(state["session_uuid"])
@@ -89,7 +74,6 @@ async def emergency_gate_node(state: ConsultGraphState) -> dict:
     return {"profile": profile, "red_flags": a_flags, "b_warnings": b_flags}
 
 
-# ---------------------------------------------------------- 结构化
 async def intake_struct_node(state: ConsultGraphState) -> dict:
     user_input = state.get("user_input", "")
     profile = dict(state.get("profile") or {})
@@ -127,7 +111,6 @@ async def intake_struct_node(state: ConsultGraphState) -> dict:
                           or "你的描述存在需要紧急评估的信号，请立即线下就医。",
             }
     else:
-        # 兜底：首句作为主诉，不再做精细抽取（后续靠模板追问补齐）
         profile.setdefault("chief_complaint", user_input[:40])
 
     if state.get("session_uuid"):
@@ -167,11 +150,9 @@ def _format_history(history: list[dict]) -> str:
     )
 
 
-# ---------------------------------------------------------- 缺口追问
 async def gap_interview_node(state: ConsultGraphState) -> dict:
     profile = dict(state.get("profile") or {})
 
-    # 急症信号（确定性 A 或 LLM 辅判）不在本节点处理，由条件边短路
     if state.get("red_flags") or state.get("llm_emergency"):
         return {"consult_stage": "emergency"}
 
@@ -189,7 +170,6 @@ async def gap_interview_node(state: ConsultGraphState) -> dict:
         return {"profile": profile, "consult_stage": "assessment",
                 "follow_up_question": None}
 
-    # 每轮最多问 2 个缺口，优先模板排序靠前的关键字段
     ask_fields = missing[:2]
     profile["_ask_count"] = ask_count + 1
     if state.get("session_uuid"):
@@ -237,7 +217,6 @@ async def followup_reply_node(state: ConsultGraphState) -> dict:
     }
 
 
-# ---------------------------------------------------------- 知识检索
 async def retrieve_knowledge_node(state: ConsultGraphState) -> dict:
     profile = state.get("profile") or {}
     chief = profile.get("chief_complaint") or state.get("user_input", "")
@@ -271,7 +250,6 @@ async def retrieve_knowledge_node(state: ConsultGraphState) -> dict:
             "reason": f"主诉涉及「{r['matched']}」",
         })
 
-    # 用全档案再扫一次红旗（B 级补充；A 级在安全闸已拦截）
     whole_text = _profile_plain_text(profile)
     b_flags = list(state.get("b_warnings") or [])
     b_codes = {w["rule_code"] for w in b_flags}
@@ -290,7 +268,6 @@ async def retrieve_knowledge_node(state: ConsultGraphState) -> dict:
     }
 
 
-# ---------------------------------------------------------- 鉴别评估
 async def assess_node(state: ConsultGraphState) -> dict:
     model_name = state.get("model_name")
     llm = build_chat_model(model_name)
@@ -330,7 +307,6 @@ async def assess_node(state: ConsultGraphState) -> dict:
         except Exception as exc:  # noqa: BLE001
             logger.warning("鉴别评估结构化生成失败，使用降级排版: %s", exc)
 
-    # B 级高危警示：从紧原则抬升紧急度
     if b_warnings and assessment["urgency"] in ("outpatient", "observe"):
         assessment["urgency"] = "urgent"
         assessment["urgency_reason"] = (
@@ -338,7 +314,6 @@ async def assess_node(state: ConsultGraphState) -> dict:
         ).strip()
 
     answer = _render_assessment(assessment, profile, routed, disease_hits, b_warnings)
-    # 报告流式生成：让 LLM 基于结构化结果润色为 Markdown（带 final_answer tag 供编排器流式推送）
     if llm is not None:
         try:
             report_payload = _build_report_payload(assessment, routed, b_warnings)
@@ -367,7 +342,6 @@ async def assess_node(state: ConsultGraphState) -> dict:
     }
 
 
-# ---------------------------------------------------------- 急症建议（确定性）
 async def emergency_advice_node(state: ConsultGraphState) -> dict:
     red_flags = state.get("red_flags") or []
     llm_emergency = state.get("llm_emergency")
@@ -403,7 +377,6 @@ async def emergency_advice_node(state: ConsultGraphState) -> dict:
             "profile_summary": _profile_summary(state.get("profile") or {})}
 
 
-# ------------------------------------------------------------------ 排版/兜底
 URGENCY_META = {
     "emergency": ("🚨 立即急诊", "danger"),
     "urgent": ("⏰ 24 小时内尽快就医", "warning"),
@@ -526,7 +499,6 @@ def _render_assessment(assessment, profile, routed, disease_hits, b_warnings) ->
 
 
 def _build_report_payload(assessment: dict, routed: list[dict], b_warnings: list[dict]) -> str:
-    """把结构化评估结果拼成报告生成的输入文本（严格保真）。"""
     label, _ = URGENCY_META.get(assessment["urgency"], URGENCY_META["outpatient"])
     lines = [f"分诊紧急度：{label}"]
     if assessment.get("urgency_reason"):
@@ -570,7 +542,6 @@ def _profile_known_lines(profile: dict) -> list[str]:
 
 
 def _profile_summary(profile: dict) -> list[dict]:
-    """前端采集进度卡片使用的结构化已采字段。"""
     items: list[dict] = []
     chief = profile.get("chief_complaint")
     if chief:
@@ -590,11 +561,6 @@ def _profile_summary(profile: dict) -> list[dict]:
 
 
 def _profile_plain_text(profile: dict) -> str:
-    """供红旗扫描的档案文本。
-
-    negatives 为患者明确否认的症状，直接排除——结构化后"阴性症状：便血"会丢失
-    否定语境，若纳入反而误报红旗。
-    """
     parts = [profile.get("chief_complaint", "")]
     for code in SCALAR_FIELDS:
         val = profile.get(code)

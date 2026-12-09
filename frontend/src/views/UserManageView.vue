@@ -176,7 +176,6 @@ async function onSave() {
     dialogVisible.value = false
     await load()
   } catch {
-    // 错误信息由拦截器提示
   } finally {
     saving.value = false
   }
@@ -188,7 +187,6 @@ async function onToggleEnabled(row: UserInfo, enabled: boolean) {
     ElMessage.success(enabled ? '已启用' : '已禁用')
     await load()
   } catch {
-    // 拦截器提示
   }
 }
 
@@ -203,7 +201,6 @@ async function onDelete(row: UserInfo) {
     ElMessage.success('已删除')
     await load()
   } catch {
-    // 拦截器提示
   }
 }
 

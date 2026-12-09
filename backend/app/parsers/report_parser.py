@@ -1,15 +1,3 @@
-"""体检报告多格式统一解析。
-
-单一入口 extract_report_text(filename, content) -> ParsedReport：
-- .txt/.md/.csv：直接文本解码（utf-8 失败回退 gbk）；
-- .pdf：优先 pypdf 抽文本层；文本层为空（扫描件）时用 PyMuPDF 渲染页面 → RapidOCR；
-- .docx：python-docx 抽取段落与表格；.doc（旧二进制格式）明确报错引导另存；
-- .xlsx/.xls：openpyxl 按行拼接（仅支持 xlsx）；
-- .jpg/.jpeg/.png/.bmp/.webp/.tif：RapidOCR 中文识别。
-
-铁律：下游解读只能消费本模块真实抽取的文本，禁止任何虚构内容兜底。
-OCR 为 CPU 重操作，在调用方通过 asyncio.to_thread 包装，本模块保持同步实现。
-"""
 import io
 import logging
 import re
@@ -21,20 +9,19 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 TEXT_EXTS = {".txt", ".md", ".csv"}
 SUPPORTED_EXTS = TEXT_EXTS | {".pdf", ".docx", ".xlsx", *IMAGE_EXTS}
 
-# 判定扫描件：平均每页可抽文本少于该字符数
 _SCANNED_CHAR_PER_PAGE = 20
 
-_ocr = None  # RapidOCR 单例（首次初始化加载内置模型，约数秒）
+_ocr = None
 
 
 class ReportParseError(Exception):
-    """报告解析失败（文件损坏/格式不支持/内容为空）。"""
+    pass
 
 
 @dataclass
 class ParsedReport:
     text: str
-    parser: str                       # pdf_text / pdf_ocr / docx / xlsx / image_ocr / text
+    parser: str
     page_count: int = 0
     ocr_pages: int = 0
     truncated: bool = False
@@ -77,7 +64,6 @@ def extract_report_text(filename: str, content: bytes, *,
     raise ReportParseError(f"未实现的解析类型: {ext}")
 
 
-# ------------------------------------------------------------------ 文本
 def _decode_text(content: bytes) -> str:
     for enc in ("utf-8-sig", "utf-8", "gb18030"):
         try:
@@ -87,14 +73,11 @@ def _decode_text(content: bytes) -> str:
     return content.decode("utf-8", errors="ignore")
 
 
-# ------------------------------------------------------------------ PDF
 def _parse_pdf(content: bytes, *, max_chars: int, ocr_max_pages: int) -> ParsedReport:
-    # 1) pypdf 抽文本层
     text_pypdf, page_count = _extract_with_pypdf(content)
     parser = "pdf_text"
     merged = text_pypdf
 
-    # 2) 质量门控：CJK CID 字体等场景 pypdf 会抽出乱码，改用 PyMuPDF
     if not _text_is_legible(merged, page_count):
         text_mu = _extract_with_pymupdf_text(content)
         if _text_is_legible(text_mu, page_count) and len(text_mu.strip()) > len(merged.strip()):
@@ -106,7 +89,6 @@ def _parse_pdf(content: bytes, *, max_chars: int, ocr_max_pages: int) -> ParsedR
             truncated=len(merged) > max_chars,
         )
 
-    # 3) 文本层不可用（扫描件/乱码）→ 渲染成图 OCR
     return _ocr_pdf(content, page_count_hint=page_count,
                     max_chars=max_chars, ocr_max_pages=ocr_max_pages)
 
@@ -153,10 +135,6 @@ _LEGIT_RE = re.compile(
 
 
 def _text_is_legible(text: str, page_count: int) -> bool:
-    """文本质量门控：可读字符占比高且每页有足够内容才算有效文本层。
-
-    CJK CID 字体被 pypdf 错抽时会出现大量私用区/控制字符，可读占比很低。
-    """
     if not text:
         return False
     stripped = text.strip()
@@ -183,7 +161,7 @@ def _ocr_pdf(content: bytes, *, page_count_hint: int,
 
     ocr = get_ocr()
     parts: list[str] = []
-    zoom = 2.0  # 144 dpi，体检表小字识别率与速度的平衡
+    zoom = 2.0
     for i in range(pages_to_ocr):
         try:
             pix = doc[i].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
@@ -202,7 +180,6 @@ def _ocr_pdf(content: bytes, *, page_count_hint: int,
     )
 
 
-# ------------------------------------------------------------------ Word
 def _parse_docx(content: bytes, *, max_chars: int) -> ParsedReport:
     import docx
 
@@ -224,7 +201,6 @@ def _parse_docx(content: bytes, *, max_chars: int) -> ParsedReport:
                         page_count=len(document.paragraphs), truncated=len(merged) > max_chars)
 
 
-# ------------------------------------------------------------------ Excel
 def _parse_xlsx(content: bytes, *, max_chars: int) -> ParsedReport:
     from openpyxl import load_workbook
 
@@ -248,9 +224,7 @@ def _parse_xlsx(content: bytes, *, max_chars: int) -> ParsedReport:
                         truncated=len(merged) > max_chars)
 
 
-# ------------------------------------------------------------------ 图片
 def _parse_image(content: bytes, *, max_chars: int) -> ParsedReport:
-    # 先确认是合法图片，给出友好错误
     try:
         from PIL import Image
 
@@ -275,13 +249,11 @@ def _ocr_image_bytes(img_bytes: bytes, ocr) -> str:
     result, _ = ocr(arr)
     if not result:
         return ""
-    # rapidocr 结果项: [box, text, score]，按上到下排序更接近报告阅读顺序
     lines = [(min(pt[1] for pt in item[0]), item[1]) for item in result if item and item[1]]
     lines.sort(key=lambda x: x[0])
     return "\n".join(text for _, text in lines)
 
 
-# ------------------------------------------------------------------ 清洗
 _SPACE_RE = re.compile(r"[ \t　]{2,}")
 _BLANK_RE = re.compile(r"\n{3,}")
 

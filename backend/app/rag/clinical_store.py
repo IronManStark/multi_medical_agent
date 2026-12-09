@@ -1,12 +1,3 @@
-"""智能问诊 RAG 向量集合封装。
-
-- ClinDiseaseStore：clin_disease_kb，一疾病一向量（数据源 MySQL clin_disease），
-  用于"症状群 → 可能疾病"的语义召回，主键 disease_code 幂等 upsert；
-- ClinGuidelineStore：clin_guideline_kb，诊疗指南/健康科普文档块，
-  主键 chunk_id（来源文件+章节+内容 hash），重复导入自动去重。
-
-Milvus 不可用时全部方法安全降级，不阻断问诊主链路。
-"""
 import logging
 
 from pymilvus import Collection, CollectionSchema, DataType, FieldSchema, utility
@@ -118,7 +109,6 @@ class ClinDiseaseStore:
 
 
 class ClinGuidelineStore:
-    """诊疗指南/科普文档块集合（chunk 级，内容 hash 主键）。"""
 
     def __init__(self, collection_name: str | None = None, dim: int | None = None) -> None:
         self.collection_name = collection_name or settings.milvus_collection_clin_guideline
@@ -175,7 +165,6 @@ class ClinGuidelineStore:
             return 0
 
     def delete_by_source(self, source: str) -> int:
-        """按来源文件删除其全部块（文档重新导入前清理旧版本）。"""
         if not source or not self.ensure_collection():
             return 0
         try:

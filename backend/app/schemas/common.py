@@ -1,4 +1,3 @@
-"""通用响应包装。"""
 from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel

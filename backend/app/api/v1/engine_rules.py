@@ -1,9 +1,3 @@
-"""质控引擎预置机器规则（db_quality_ctrl_test.qc_rule / Milvus qc_engine_rules）。
-
-与 /knowledge（人工规范条文）分离：
-- 列表/统计直接读 qc_rule MySQL 表（支持浏览、条件过滤）；
-- 语义检索走 Milvus qc_engine_rules 向量集合。
-"""
 from fastapi import APIRouter, Query
 from sqlalchemy import text
 

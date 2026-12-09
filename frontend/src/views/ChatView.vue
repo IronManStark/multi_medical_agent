@@ -45,8 +45,6 @@ import { useChatStore } from '@/stores/chat'
 const chatStore = useChatStore()
 const scrollerRef = ref<HTMLElement>()
 
-// 每次进入对话页：确保已初始化，并刷新模型清单
-// （在「基础设施状态」页新增/修改/删除 LLM 配置后，切换器即时反映最新列表）
 onMounted(async () => {
   await chatStore.boot()
   await chatStore.refreshModels()

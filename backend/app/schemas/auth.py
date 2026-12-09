@@ -1,4 +1,3 @@
-"""登录 / 用户 / 菜单权限相关模型。"""
 from datetime import datetime
 
 from pydantic import BaseModel, Field

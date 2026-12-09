@@ -1,7 +1,3 @@
-"""Milvus 向量集合封装（质控规范规则）。
-
-连接失败/未启用时所有方法安全降级，不向上抛出，保证主流程可运行。
-"""
 import logging
 
 from pymilvus import (
@@ -20,7 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 class QcRuleVectorStore:
-    """qc_rules 集合：规范条文 + 向量 + 来源/版本元数据。"""
 
     def __init__(self, collection_name: str | None = None, dim: int | None = None) -> None:
         self.collection_name = collection_name or settings.milvus_collection_qc_rules
@@ -93,7 +88,6 @@ class QcRuleVectorStore:
             return []
 
     def upsert_rules(self, rows: list[dict], embeddings: list[list[float]]) -> int:
-        """rows 字段: rule_id/source/version/title/content。"""
         if not self.ensure_collection():
             return 0
         try:
@@ -115,7 +109,6 @@ class QcRuleVectorStore:
             return 0
 
     def delete_by_ids(self, rule_ids: list[str]) -> int:
-        """按主键 rule_id 删除向量。"""
         if not rule_ids or not utility.has_collection(self.collection_name, using=ALIAS):
             return 0
         collection = Collection(self.collection_name, using=ALIAS)

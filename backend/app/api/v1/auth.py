@@ -1,4 +1,3 @@
-"""登录 / 当前用户 / 菜单清单 / 人员管理 / 菜单权限。"""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 
@@ -86,9 +85,6 @@ async def _admin_count() -> int:
     return len(rows)
 
 
-# ---- 登录 / 当前用户 / 菜单清单 ----
-
-
 @auth_router.post("/login", response_model=ApiResponse)
 async def login(payload: LoginRequest) -> ApiResponse:
     async with SessionFactory() as session:
@@ -124,9 +120,6 @@ async def list_menus(_: SysUser = Depends(get_current_user)) -> ApiResponse:
     return ApiResponse.ok(
         [{"code": m.code, "name": m.name, "kind": m.kind} for m in MENU_CATALOG]
     )
-
-
-# ---- 人员管理（仅管理员） ----
 
 
 @user_router.get("", response_model=ApiResponse)
@@ -187,7 +180,6 @@ async def update_user(
         if user is None:
             raise HTTPException(status_code=404, detail="用户不存在")
 
-        # 保护：不允许把最后一个启用的管理员降级/禁用
         if payload.is_admin is False or payload.enabled is False:
             if user.is_admin and user.enabled:
                 remain = await _admin_count()

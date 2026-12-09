@@ -1,13 +1,3 @@
-"""机器质控规则向量集合（qc_engine_rules）封装。
-
-与规范条文集合 qc_rules 分离：
-- qc_rules：人工规范条文（病历书写基本规范/浙江评分表），供"引用依据"；
-- qc_engine_rules：质控引擎预置的机器可执行规则（前提条件+命中条件），
-  供"按语义召回适用的判定规则/规则编码"。
-
-向量：bge-small-zh-v1.5，512 维，COSINE。
-主键 rule_code（幂等 upsert）。
-"""
 import logging
 
 from pymilvus import (

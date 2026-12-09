@@ -229,7 +229,6 @@ async function loadKbStatus() {
       pollTimer = null
     }
   } catch {
-    // 药品知识库不可达时静默（卡片保持无数据）
   }
 }
 
@@ -253,7 +252,6 @@ async function loadConsultStatus() {
       consultPollTimer = null
     }
   } catch {
-    // 问诊知识库不可达时静默
   }
 }
 

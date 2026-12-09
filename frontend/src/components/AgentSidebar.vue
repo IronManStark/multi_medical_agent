@@ -3,8 +3,8 @@
     <div class="brand">
       <el-icon :size="26"><FirstAidKit /></el-icon>
       <div class="brand-text">
-        <div class="brand-title">医疗健康智能体平台</div>
-        <div class="brand-sub">Multi-Agent · Harness</div>
+        <div class="brand-title">医疗健康多功能智能体平台</div>
+        <div class="brand-sub">多智能体 · 一体化医疗服务平台</div>
       </div>
     </div>
 

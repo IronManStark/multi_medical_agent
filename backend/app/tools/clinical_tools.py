@@ -1,11 +1,3 @@
-"""临床数据函数（function calling）—— 直连 HIS 只读库。
-
-质检以"患者 + 一次住院(visit_no)"为边界：
-- search_his_admission：按住院号/病案号/姓名检索住院
-- fetch_admission_overview：取一次住院基本信息
-- list_admission_documents：列本次住院全部文书（含类别/时限字段）
-- get_document_content：取单份文书解析正文
-"""
 from app.his.repository import (
     get_document_contents,
     get_visit,

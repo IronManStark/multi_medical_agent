@@ -1,8 +1,3 @@
-"""Milvus 连接封装（业务向量库）。
-
-MILVUS_ENABLED=false 或连接失败时所有操作安全降级，不影响其他模块；
-启用后确保网络可达即可自动建连。
-"""
 import logging
 
 from pymilvus import connections, utility
@@ -15,7 +10,6 @@ ALIAS = "default"
 
 
 def connect_milvus() -> bool:
-    """惰性建立连接；成功返回 True，任何失败返回 False（不抛出）。"""
     if not settings.milvus_enabled:
         return False
     try:

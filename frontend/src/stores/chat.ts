@@ -20,13 +20,11 @@ export interface ChatMessage {
   meta?: ChatDoneMeta
 }
 
-/** done 事件回传的结构化元信息（各 Agent 字段不同，全部可选） */
 export interface ChatDoneMeta {
   agent_id?: string
   intent?: string
   model_used?: string
   medicine_refs?: { entity_id: string; medicine: string; match?: string; score?: number }[]
-  // 智能问诊
   consult_stage?: 'emergency' | 'followup' | 'assessment'
   urgency?: 'emergency' | 'urgent' | 'outpatient' | 'observe' | null
   red_flags?: { rule_code: string; title: string; level: string; advice?: string; dept_hint?: string }[]
@@ -34,7 +32,6 @@ export interface ChatDoneMeta {
   differential?: { disease: string; likelihood: string; basis?: string; dept?: string }[]
   profile_summary?: { field: string; label: string; value: string }[]
   follow_up_question?: string | null
-  // 体检报告
   report_uuid?: string
   report_name?: string
   report_summary?: {
@@ -101,26 +98,22 @@ export const useChatStore = defineStore('chat', {
     activeAgent(state): AgentInfo | undefined {
       return state.agents.find((a) => a.agent_id === state.activeAgentId)
     },
-    /** 当前 Agent 的输入框占位提示 */
     inputPlaceholder(): string {
       return (
         AGENT_PLACEHOLDER[this.activeAgentId]
         ?? '描述本次质检需求，或输入住院号发起住院级整份病历质检…'
       )
     },
-    /** 用药咨询等非质检 Agent 不需要绑定 HIS 住院 */
     needsVisitBinding(): boolean {
       return this.activeAgentId === 'record_qc'
     },
   },
   actions: {
-    /** 拉取 Agent / 模型清单，并建立首个会话 */
     async boot() {
       if (this.booted) return
       const [agents, models] = await Promise.all([fetchAgents(), fetchModels()])
       this.agents = agents
       this.models = models
-      // 默认选中「第一个当前用户有权限的 enabled Agent」（admin 拥有全部权限）
       const auth = useAuthStore()
       const allowed = agents.filter(
         (a) => a.enabled && auth.hasMenu(`agent_${a.agent_id}`),
@@ -132,11 +125,6 @@ export const useChatStore = defineStore('chat', {
       this.booted = true
     },
 
-    /**
-     * 重新拉取模型清单（在「基础设施状态」页修改 LLM 配置后进入对话页时调用）。
-     * - 当前选中模型仍存在：保留用户选择；
-     * - 当前模型已被删除：回落到后端配置的默认模型（或第一个可用模型）。
-     */
     async refreshModels() {
       const models = await fetchModels()
       this.models = models
@@ -144,7 +132,6 @@ export const useChatStore = defineStore('chat', {
       if (!stillExists) this._applyDefaultModel(models)
     },
 
-    /** 按后端默认模型（is_default）选择，其次第一个已配置模型 */
     _applyDefaultModel(models: ModelInfo[]) {
       const target = models.find((m) => m.is_default && m.configured)
         ?? models.find((m) => m.is_default)
@@ -162,14 +149,12 @@ export const useChatStore = defineStore('chat', {
       }
       if (this.sending) return false
       this.activeAgentId = agentId
-      // 切换 Agent 时清空住院/报告绑定
       this.boundVisit = null
       this.boundReport = null
       await this.startFreshSession()
       return true
     },
 
-    /** 绑定一次住院（患者+一次住院），并以该上下文新建会话 */
     async bindVisit(visit: AdmissionInfo) {
       if (this.sending) return
       this.boundVisit = visit
@@ -183,7 +168,6 @@ export const useChatStore = defineStore('chat', {
       this.startFreshSession()
     },
 
-    /** 绑定已上传的体检报告（不自动开会话，等用户点"解读这份报告"） */
     bindReport(report: PhysicalReportMeta) {
       this.boundReport = report
       ElMessage.success(`报告上传解析成功：${report.file_name}（${report.char_count} 字）`)
@@ -212,7 +196,6 @@ export const useChatStore = defineStore('chat', {
       this.messages = [{ role: 'assistant', content: greeting }]
     },
 
-    /** 发送用户问题并消费 SSE 流 */
     async dispatchQuestion(text: string) {
       const content = text.trim()
       if (!content || this.sending) return

@@ -1,4 +1,3 @@
-"""质控规范知识库：条文查询、来源版本统计、RAG 语义检索。"""
 from fastapi import APIRouter, Query
 from sqlalchemy import func, select
 

@@ -1,10 +1,3 @@
-"""用药咨询子图节点。
-
-主链路：
-  parse_consult_intent   大模型结构化意图识别 + 药品/疾病实体抽取（含多轮指代消解）
-    → retrieve_medicine  药名确定性解析(通用名/商品名) + 疾病语义向量召回 + 说明书回表
-    → compose_reply      基于说明书资料生成回答（无资料不编造）
-"""
 import json
 import logging
 
@@ -35,18 +28,15 @@ _store = MedicineSemanticStore()
 VALID_INTENTS = {"medicine_usage", "medicine_detail", "disease_medicine", "general"}
 VALID_FOCUS = set(MED_FOCUS_HINT.keys())
 
-# 已知药品咨询：每药最多回表档案数 / 单次回答档案上限
 _PER_NAME_LIMIT = 2
 _PROFILE_CAP = 4
-# 疾病问药：召回候选与最终入上下文上限
 _DISEASE_RECALL = 8
 _DISEASE_PROFILE_CAP = 5
 
-_CONTEXT_SECTION_CAP = 1400      # 已知药模式单段最大字符
-_DISEASE_SECTION_CAP = 500       # 疾病问药模式单段最大字符
+_CONTEXT_SECTION_CAP = 1400
+_DISEASE_SECTION_CAP = 500
 
 
-# ------------------------------------------------------------- 节点 1：意图
 async def parse_consult_intent_node(state: MedGraphState) -> dict:
     user_input = state.get("user_input", "")
     history = state.get("history_messages") or []
@@ -80,7 +70,6 @@ async def parse_consult_intent_node(state: MedGraphState) -> dict:
     if parsed is None:
         parsed = _keyword_fallback(user_input)
 
-    # 药品实体缺省时，沿用上一轮讨论的药品（多轮追问兜底，与 LLM 指代消解互为保险）
     if parsed["intent"] in ("medicine_usage", "medicine_detail") and not parsed["medicines"]:
         working = await load_working_state(state.get("session_uuid") or "")
         last_meds = working.get("last_medicines") or []
@@ -108,7 +97,6 @@ def _format_history_block(history: list[dict]) -> str:
 
 
 def _keyword_fallback(text: str) -> dict:
-    """LLM 不可用时的确定性兜底：关键词判意图，实体留给检索节点做语义猜测。"""
     disease_kw = ("吃什么药", "用什么药", "买点什么药", "买什么药", "推荐药", "什么药好",
                   "什么药能治", "可以用哪些药", "用啥药", "用什么治疗")
     usage_kw = ("怎么吃", "怎么用", "用量", "剂量", "一天几次", "一次吃", "饭前", "饭后",
@@ -138,7 +126,6 @@ def _keyword_fallback(text: str) -> dict:
     return {"intent": "general", "medicines": [], "disease": None, "focus": "general"}
 
 
-# ------------------------------------------------------------- 节点 2：检索
 async def retrieve_medicine_node(state: MedGraphState) -> dict:
     intent = state.get("intent", "general")
     notes: list[str] = []
@@ -185,7 +172,6 @@ async def retrieve_medicine_node(state: MedGraphState) -> dict:
 async def _resolve_named_medicines(
     names: list[str], raw_input: str, intent: str, focus: str, notes: list[str]
 ) -> list[dict]:
-    """指定药品：名称解析 → 去重 → 按焦点段落回表。"""
     located: list[dict] = []
     seen: set[str] = set()
 
@@ -201,7 +187,6 @@ async def _resolve_named_medicines(
             tight = [c for c in cands if c["match"] in ("exact", "alias")]
             await add_candidates(tight or cands, _PER_NAME_LIMIT)
 
-    # 名称解析全落空：向量语义召回兜底（口语名/错别字/只有剂型简称）
     if not located and embedding_ready():
         try:
             vector = await get_embedder().aembed_query(raw_input)
@@ -218,7 +203,6 @@ async def _resolve_named_medicines(
         except Exception as exc:  # noqa: BLE001
             logger.warning("药名语义兜底失败: %s", exc)
 
-    # 关键词兜底时药名为空：把整句当检索串尝试一次
     if not located and not names and embedding_ready():
         try:
             vector = await get_embedder().aembed_query(raw_input)
@@ -239,7 +223,6 @@ async def _resolve_named_medicines(
         return []
 
     located = located[:_PROFILE_CAP]
-    # 按咨询焦点收敛回表段落：用法意图取 dosage 口径，其余按 detail 的具体焦点
     focus_key = "dosage" if intent == "medicine_usage" else focus
     focus_sections = FOCUS_SECTIONS.get(focus_key, FOCUS_SECTIONS["general"])
 
@@ -256,8 +239,6 @@ async def _resolve_named_medicines(
 
     resolved = await profiles_of(located)
 
-    # 首轮命中的全是类目骨架（如用户只说"阿莫西林"而库内仅剂型品规有正文）：
-    # 用 content_only 重新解析，改取同成分有说明书正文的品规
     if not resolved and names:
         retry_cands: list[dict] = []
         retry_seen: set[str] = set()
@@ -277,7 +258,6 @@ async def _resolve_named_medicines(
                 "回答开头请说明实际匹配的药品名，剂型剂量以该药说明书为准。"
             )
 
-    # 精确命中的药品只是类目骨架（知识库无说明书正文）：提示不让模型编造
     if not resolved and any(c["match"] == "exact" for c in located):
         skeleton = next(c for c in located if c["match"] == "exact")
         notes.append(
@@ -288,12 +268,6 @@ async def _resolve_named_medicines(
 
 
 async def _recall_by_disease(disease_text: str) -> list[dict]:
-    """疾病/症状 → 药品：多查询向量召回融合，回表取适应症/用法要点/禁忌。
-
-    单一疾病短查询的嵌入不稳定（同一疾病不同问法候选波动大），
-    用「疾病原名 / 治疗用药 / 根除治疗适应症」三路查询并行嵌入，
-    按 entity_id 取最高分融合，扩大对症药品覆盖。
-    """
     if not disease_text or not embedding_ready():
         return []
     queries = [
@@ -332,7 +306,6 @@ async def _recall_by_disease(disease_text: str) -> list[dict]:
     return out
 
 
-# ------------------------------------------------------------- 节点 3：生成
 async def compose_reply_node(state: MedGraphState) -> dict:
     model_name = state.get("model_name")
     llm = build_chat_model(model_name)
@@ -436,7 +409,6 @@ def _render_profile(idx: int, profile: dict, section_cap: int) -> str:
 
 
 def _deterministic_fallback(state: MedGraphState, context_block: str) -> str:
-    """无可用 LLM 时回显说明书原文与检索提示，不生成用药建议。"""
     lines = [
         "【用药咨询 · 说明书资料】",
         f"识别意图：{state.get('intent', 'general')}，焦点：{state.get('focus', 'general')}。",

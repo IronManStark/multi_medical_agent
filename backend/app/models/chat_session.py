@@ -1,4 +1,3 @@
-"""智能体会话与消息（元数据落 MySQL，运行态上下文缓存 Redis）。"""
 from sqlalchemy import BigInteger, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 

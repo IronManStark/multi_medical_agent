@@ -1,4 +1,3 @@
-"""日志配置（开发环境控制台输出）。"""
 import logging
 import sys
 
@@ -16,7 +15,6 @@ def setup_logging(level: int = logging.INFO) -> None:
         )
     )
     root.addHandler(handler)
-    # 第三方驱动降噪
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     logging.getLogger("elastic_transport").setLevel(logging.WARNING)

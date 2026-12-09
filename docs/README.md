@@ -1,4 +1,4 @@
-# 医疗健康 Multi-Agent 智能体平台 · 设计文档
+# 医疗健康多功能智能体平台 · 设计文档
 
 > 项目：医疗健康综合智能体平台（Multi-Agent + RAG + LangGraph + LangChain）
 > 版本：v0.3（HIS 真实数据接入 + 住院级质检 + 结构化报告）

@@ -1,15 +1,3 @@
-"""智能问诊 Agent：组装 LangGraph 子图并暴露为平台 Agent。
-
-图结构：
-  START
-    → emergency_gate   确定性红旗安全闸（A 级直接短路，不调用 LLM）
-    → intake_struct    LLM 急症辅判 + 主诉/病史结构化（跨轮档案合并）
-    → gap_interview    模板缺口追问（≤3 轮，可被"直接给建议"跳过）
-    → retrieve         疾病/指南 RAG 召回 + 症状→科室确定性路由
-    → assess           结构化鉴别评估 + 统一排版分诊报告
-  END
-（急症命中 → emergency_advice → END；追问 → followup_reply → END）
-"""
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.base import AgentDescriptor, BaseAgent

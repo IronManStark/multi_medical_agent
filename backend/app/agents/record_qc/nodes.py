@@ -1,7 +1,3 @@
-"""病历质检子图节点。
-
-主链路：意图 → ReAct 调数 → RAG 规范 → 住院聚合 → Planning → 生成 → 报告落库。
-"""
 import json
 import logging
 import re
@@ -50,11 +46,6 @@ async def understand_intent_node(state: QcGraphState) -> dict:
 
 
 async def retrieve_regulations_node(state: QcGraphState) -> dict:
-    """RAG 条文召回。
-
-    质检模式采用多路召回：用户问题 + 各质检维度关键词，合并去重，
-    保证后续"问题→官方条文"匹配有足够候选覆盖。
-    """
     queries = [state.get("user_input", "")]
     if state.get("intent") == "quality_check":
         queries += [
@@ -67,13 +58,11 @@ async def retrieve_regulations_node(state: QcGraphState) -> dict:
     for q in queries:
         for r in await _retriever.retrieve(q, top_k=5):
             merged[r["rule_id"]] = r
-    # 按相似度排序后取前 16 条
     rules = sorted(merged.values(), key=lambda x: x.get("score", 0), reverse=True)[:16]
     return {"retrieved_rules": rules}
 
 
 def _guess_visit_no(text: str) -> str | None:
-    """从用户输入中正则猜测住院号（HIS visit_no 为 9~10 位数字）。纯函数，不可定义为 async。"""
     m = re.search(r"(?<!\d)(\d{9,10})(?!\d)", text or "")
     return m.group(1) if m else None
 
@@ -142,7 +131,6 @@ async def generate_answer_node(state: QcGraphState) -> dict:
             resp = await llm.ainvoke(messages, config={"tags": [FINAL_ANSWER_TAG]})
             answer = resp.content
 
-            # 住院质检：结构化抽取 → 官方口径评分 → 评分卡前置
             scored_result = None
             if bundle and state.get("intent") == "quality_check":
                 extracted = await _extract_semantic_findings(
@@ -152,7 +140,6 @@ async def generate_answer_node(state: QcGraphState) -> dict:
                 summary = extracted.get("summary")
                 semantic_findings = _sanitize_findings(semantic_findings)
 
-                # 确定性预检 + 语义问题统一评分（官方分值/否决/去重口径）
                 unified = [
                     {"source": "deterministic", **f}
                     for f in bundle.get("deadline_findings", [])
@@ -214,8 +201,6 @@ async def persist_report_node(state: QcGraphState) -> dict:
         return {"report_id": None, "persist_error": str(exc)}
 
 
-# ------------------------------------------------------------------ 辅助
-
 EXTRACT_SYSTEM_PROMPT = """你是病历质检结果结构化提取器。根据给出的【病例信息】【系统预检】【质检计划】、
 【候选评分条文表】和你刚完成的分析，把语义层面发现的问题提取为 JSON。
 口径：
@@ -248,7 +233,6 @@ async def _extract_semantic_findings(
     retrieved_rules: list[dict],
 ) -> dict:
     v = bundle["visit"]
-    # 候选评分条文表（让模型做"问题→官方条文"匹配）
     rule_lines = []
     for r in retrieved_rules:
         veto_tag = "【单项否决】" if "单项否决" in (r.get("content") or "") else ""
@@ -283,37 +267,29 @@ async def _extract_semantic_findings(
 
 
 def _sanitize_findings(findings: list[dict]) -> list[dict]:
-    """LLM 抽取结果的确定性闸门：防止误判单项否决导致评级失真。
-
-    1. 涉及"签名/签章/签署栏"的否决项 → 移除（纯文本不含签章事实，归报告"待人工核对"）；
-    2. A 级/否决但证据表述为"可能/疑似/也许/无法确认" → 降为 B 级非否决（证据不足）。
-    """
     sign_keywords = ("签名", "签章", "签字", "签署栏", "未签")
     hedge_keywords = (
         "可能", "疑似", "也许", "无法确认", "不清楚", "存疑", "似乎",
-        "部分雷同", "雷同",  # R46 仅大段/整段复制才构成否决，"雷同"不充分
+        "部分雷同", "雷同",
     )
     kept: list[dict] = []
     for f in findings:
         text = f"{f.get('title', '')}{f.get('detail', '')}"
         is_veto = bool(f.get("veto")) or (f.get("severity") == "A")
-        # 1) 签名类否决 → 丢弃（已在正文待核对章节）
         if is_veto and any(k in text for k in sign_keywords):
             logger.info("签名类判定不纳入自动否决: %s", f.get("title"))
             continue
-        # 2) 否决/ A 级但措辞不确定 → 降级
         if is_veto and any(k in text for k in hedge_keywords):
             f["veto"] = False
             f["severity"] = "B"
             if float(f.get("deduction") or 10) >= 10:
-                f["deduction"] = 2  # 否决降级后按一般 B 级问题处理
+                f["deduction"] = 2
             f["detail"] = (f.get("detail") or "") + "（系统注：证据不足以判定单项否决，暂按B级）"
         kept.append(f)
     return kept
 
 
 def _prepend_scorecard(answer: str, scored) -> str:
-    """在报告正文最前面插入系统官方评分卡（评级以系统计算为准）。"""
     veto_text = (
         f"，触发 **{scored.veto_count} 项单项否决**（扣10分不累积）" if scored.veto else ""
     )

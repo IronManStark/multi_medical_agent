@@ -1,8 +1,3 @@
-"""菜单权限码清单（单一事实源）。
-
-功能菜单（function）对应左侧导航栏下方的功能页；
-专业 Agent（agent）对应上方可切换的专业 Agent 卡片。
-"""
 from dataclasses import dataclass
 
 
@@ -10,7 +5,7 @@ from dataclasses import dataclass
 class MenuItem:
     code: str
     name: str
-    kind: str  # function | agent
+    kind: str
 
 
 MENU_CATALOG: list[MenuItem] = [
@@ -30,5 +25,4 @@ def menu_codes() -> list[str]:
 
 
 def agent_permission_code(agent_id: str) -> str:
-    """由 Agent ID 得到其菜单权限码，如 record_qc -> agent_record_qc。"""
     return f"agent_{agent_id}"

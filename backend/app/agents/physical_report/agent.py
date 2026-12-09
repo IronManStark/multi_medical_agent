@@ -1,9 +1,3 @@
-"""体检报告解读 Agent：组装 LangGraph 子图并暴露为平台 Agent。
-
-图结构：
-  START → load_report → extract_indicators → respond → persist → END
-（未绑定报告时 load_report 直接返回上传引导并短路）
-"""
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.base import AgentDescriptor, BaseAgent

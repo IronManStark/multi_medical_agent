@@ -1,4 +1,3 @@
-"""基础设施健康检查：MySQL / Elasticsearch / Redis / Milvus / LLM。"""
 import asyncio
 
 from fastapi import APIRouter

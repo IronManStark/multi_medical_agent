@@ -1,11 +1,9 @@
-"""FastAPI 应用入口。"""
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# 导入 agents / tools 包以触发注册（必须在路由使用前）
 import app.agents  # noqa: F401
 import app.tools  # noqa: F401
 from app.api.v1.router import api_router

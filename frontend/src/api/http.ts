@@ -8,7 +8,6 @@ const http = axios.create({
   timeout: 15000,
 })
 
-// 请求拦截器：注入登录 token
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
@@ -29,7 +28,6 @@ http.interceptors.response.use(
   },
   (error) => {
     const status = error?.response?.status
-    // 登录态失效：清除本地 token 并跳转登录页
     if (status === 401) {
       localStorage.removeItem(TOKEN_KEY)
       if (window.location.pathname !== '/login') {

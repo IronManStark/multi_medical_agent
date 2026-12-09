@@ -1,4 +1,3 @@
-"""质控引擎规则库只读连接（db_quality_ctrl_test.qc_rule）。"""
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,

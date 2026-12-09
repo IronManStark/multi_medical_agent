@@ -29,7 +29,6 @@
         </el-tag>
       </div>
 
-      <!-- 智能问诊结构化信息 -->
       <div v-if="consult" class="consult-panel">
         <el-alert
           v-if="consult.consult_stage === 'emergency' || consult.urgency === 'emergency'"
@@ -89,7 +88,6 @@
         </el-collapse>
       </div>
 
-      <!-- 体检报告指标面板 -->
       <div v-if="reportSummary" class="consult-panel">
         <div class="report-bar">
           <el-icon><Document /></el-icon>
@@ -153,10 +151,8 @@ const props = defineProps<{ message: ChatMessage }>()
 const chatStore = useChatStore()
 const agentName = computed(() => chatStore.activeAgent?.name ?? '智能体')
 
-// 用药咨询 Agent：回答引用的药品来源标签（done 事件 meta.medicine_refs）
 const medicineRefs = computed(() => props.message.meta?.medicine_refs ?? [])
 
-// 智能问诊 Agent：结构化分诊信息（done 事件 meta.consult_*）
 const consult = computed(() =>
   props.message.meta?.consult_stage
     ? (props.message.meta as NonNullable<ChatMessage['meta']>)
@@ -188,7 +184,6 @@ const urgencyTagType = computed(() => {
 const likelihoodType = (l: string) =>
   l === '较可能' ? 'danger' : l === '需排除' ? 'info' : 'warning'
 
-// 体检报告：指标面板（done 事件 meta.report_summary）
 const reportSummary = computed(() => props.message.meta?.report_summary ?? null)
 const reportIndicators = computed<ReportIndicator[]>(
   () => (reportSummary.value?.indicators as ReportIndicator[]) ?? [],
@@ -222,7 +217,6 @@ function referenceText(row: ReportIndicator) {
   return '—'
 }
 
-// 流式过程中也实时渲染（marked 对不完整 markdown 容错良好）
 const rendered = computed(() => renderMarkdown(props.message.content || ''))
 </script>
 
@@ -292,7 +286,6 @@ const rendered = computed(() => renderMarkdown(props.message.content || ''))
     opacity: 0;
   }
 }
-/* Markdown 排版统一定义在 src/styles/markdown.css（全局） */
 .ref-tags {
   display: flex;
   align-items: center;

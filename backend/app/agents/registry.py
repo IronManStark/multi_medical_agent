@@ -1,4 +1,3 @@
-"""Agent 注册表：平台按 Multi-Agent 架构扩展，新 Agent 注册即可被编排器发现。"""
 from app.agents.base import AgentDescriptor, BaseAgent
 
 
@@ -11,7 +10,6 @@ class AgentRegistry:
         self._agents[agent.agent_id] = agent
 
     def reserve(self, agent_id: str, name: str, description: str) -> None:
-        """登记尚未开发的 Agent 槽位（前端置灰"即将上线"）。"""
         self._reserved[agent_id] = AgentDescriptor(
             agent_id=agent_id,
             name=name,

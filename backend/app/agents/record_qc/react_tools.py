@@ -1,12 +1,3 @@
-"""ReAct 节点：让 LLM 通过 function calling 自主调用 HIS 工具。
-
-循环（经典 Reason+Act）：
-  Thought（模型判断缺什么信息）
-    → Action（tool_calls：检索住院/取住院概况/列文书/取文书正文）
-    → Observation（函数返回 JSON，以 ToolMessage 回填）
-    → 再 Thought … 直到信息足够或达到步数上限
-退出后产出：自然语言小结 react_summary、结构化轨迹 react_trace、解析出的 visit_no。
-"""
 import json
 import logging
 
@@ -42,12 +33,10 @@ REACT_SYSTEM_PROMPT = """你是病历质检 Agent 的"信息收集"环节，采�
 
 
 def _tool_specs():
-    # 仅暴露临床/HIS 类函数
     return [s for s in langchain_tool_specs()]
 
 
 async def react_tools_node(state: QcGraphState) -> dict:
-    # 已显式绑定住院：无需 ReAct 调数（bundle 由后续聚合节点统一加载）
     if state.get("visit_no"):
         return {
             "react_trace": [],
@@ -105,10 +94,8 @@ async def react_tools_node(state: QcGraphState) -> dict:
             scratch.append(
                 ToolMessage(content=observation[:6000], tool_call_id=call_id, name=name)
             )
-            # 从函数参数/结果中提取 visit_no
             resolved_visit_no = _extract_visit_no(name, args, result) or resolved_visit_no
 
-    # 显式绑定优先于 ReAct 解析结果
     resolved_visit_no = state.get("visit_no") or resolved_visit_no
     return {
         "react_trace": trace,

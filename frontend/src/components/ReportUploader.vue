@@ -71,7 +71,6 @@ async function customUpload(opt: { file: File }) {
   progress.value = 0
   try {
     const meta: PhysicalReportMeta = await uploadPhysicalReport(opt.file, (p) => {
-      // 上传完成后 OCR/解析期间保持 90% 等待态
       progress.value = Math.min(p, 90)
     })
     if (meta.warnings?.length) {

@@ -1,8 +1,3 @@
-"""体检报告上传、解析与查询接口。
-
-数据流（单一事实源）：multipart 文件 → 服务端落盘 → report_parser 真实抽取文本
-→ 写 physical_report 行（parsed_text）→ 返回 report_uuid 供解读/追问使用。
-"""
 import asyncio
 import logging
 import os
@@ -55,7 +50,6 @@ async def upload_report(
             detail=f"文件超过 {settings.report_max_mb}MB 上限，请拆分或压缩后上传",
         )
 
-    # 解析在后台线程执行（OCR 为 CPU 重操作，不阻塞事件循环）
     try:
         parsed = await asyncio.to_thread(
             extract_report_text,

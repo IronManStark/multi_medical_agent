@@ -1,9 +1,9 @@
 <template>
-  <el-container class="harness-shell">
-    <el-aside width="264px" class="harness-aside">
+  <el-container class="main-shell">
+    <el-aside width="264px" class="main-aside">
       <AgentSidebar />
     </el-aside>
-    <el-main class="harness-main">
+    <el-main class="main-body">
       <router-view />
     </el-main>
   </el-container>
@@ -21,15 +21,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.harness-shell {
+.main-shell {
   height: 100vh;
 }
-.harness-aside {
+.main-aside {
   background: linear-gradient(180deg, #123a5f 0%, #0e2c49 100%);
   border-right: 1px solid #0b2238;
   overflow: hidden;
 }
-.harness-main {
+.main-body {
   padding: 0;
   background: #f5f7fa;
   overflow: hidden;

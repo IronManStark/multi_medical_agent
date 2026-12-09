@@ -1,4 +1,3 @@
-"""系统用户与菜单权限（登录 / 人员管理 / 功能菜单权限）。"""
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 

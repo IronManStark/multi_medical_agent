@@ -1,4 +1,3 @@
-"""JWT 签发与校验（HS256）。"""
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -19,7 +18,6 @@ def create_token(user_id: int) -> str:
 
 
 def decode_token(token: str) -> int | None:
-    """校验并解析 token，返回 user_id；无效/过期返回 None。"""
     try:
         payload = jwt.decode(token, settings.jwt_secret, algorithms=[_ALGORITHM])
         return int(payload["sub"])

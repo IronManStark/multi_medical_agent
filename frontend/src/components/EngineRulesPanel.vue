@@ -1,6 +1,5 @@
 <template>
   <div class="er-panel">
-    <!-- 概览 -->
     <div class="stat-row" v-loading="statsLoading">
       <div class="stat-card stat-main">
         <div class="stat-num">{{ stats?.total ?? '-' }}</div>
@@ -30,7 +29,6 @@
       </div>
     </div>
 
-    <!-- 语义检索 -->
     <el-card shadow="never" class="rag-card">
       <div class="rag-bar">
         <el-input
@@ -60,7 +58,6 @@
       <el-empty v-else-if="searched" description="未检索到相关机器规则" :image-size="60" />
     </el-card>
 
-    <!-- 规则列表 -->
     <el-card shadow="never" class="table-card">
       <div class="table-bar">
         <el-radio-group v-model="typeFilter" size="small" @change="reload(1)">
@@ -250,7 +247,6 @@ async function doSearch() {
 }
 
 function openDetail(row: EngineRuleItem) {
-  // 先置数据再开抽屉（避免表格横向滚动区点击时序导致抽屉内容空白）
   current.value = { ...row }
   detailVisible.value = true
 }

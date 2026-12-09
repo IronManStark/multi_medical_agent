@@ -1,4 +1,3 @@
-"""质检报告持久化与查询服务。"""
 import uuid
 
 from sqlalchemy import func, select
@@ -10,7 +9,6 @@ from app.services.qc_scoring import score_findings
 
 
 async def get_rule_maps() -> tuple[dict[str, float], dict[str, bool]]:
-    """读取知识库官方条文的分值与否决标记（仅生效条文）。"""
     async with SessionFactory() as session:
         rows = (
             await session.execute(
@@ -42,7 +40,6 @@ async def persist_report(
 
     v = bundle["visit"]
 
-    # 统一问题字典：确定性预检 + LLM 语义问题
     unified: list[dict] = []
     for f in deterministic_findings:
         unified.append(

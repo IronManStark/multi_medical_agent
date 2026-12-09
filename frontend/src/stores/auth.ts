@@ -26,7 +26,6 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(TOKEN_KEY, res.token)
     },
 
-    /** 页面刷新后根据本地 token 恢复登录态（拉取最新用户与菜单权限） */
     async restore() {
       if (!this.token || this.user) return
       try {

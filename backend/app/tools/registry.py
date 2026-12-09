@@ -1,8 +1,3 @@
-"""function calling 工具注册中心。
-
-自定义函数用 @tool_function 注册，附带名称、描述、参数 JSON Schema，
-后续通过 bind_tools 交给 LLM 决策调用；也可被编排图节点直接调用。
-"""
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -45,7 +40,6 @@ def all_tools() -> list[RegisteredTool]:
 
 
 def langchain_tool_specs() -> list[dict]:
-    """转成 OpenAI function calling 的 tools 描述结构。"""
     return [
         {
             "type": "function",

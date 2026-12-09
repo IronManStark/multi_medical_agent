@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart TB
-    subgraph Client["前端层（Vue3 Harness）"]
+    subgraph Client["前端层（Vue3）"]
         UI1["对话工作台<br/>住院选择器 / 模型切换 / SSE"]
         UI2["质控规范知识库<br/>语义检索 / 条文管理"]
         UI3["质检报告台账<br/>评分评级 / 缺陷明细"]
@@ -113,7 +113,7 @@ sequenceDiagram
 
 ## 4. 进程与部署拓扑
 
-- 本机（开发机 Mac）：FastAPI（:8000）+ Vite Dev（:5173）+ 本地 bge 模型推理（CPU）。
+- 本机（开发机 Mac）：FastAPI（:8000）+ Vite Dev（:5066）+ 本地 bge 模型推理（CPU）。
 - 虚拟机 `10.211.55.4`（Parallels，7.7G 内存）：
   - MySQL 8.0（:3306）：业务库 + HIS 库 + dataease 等既有容器；
   - Elasticsearch 8.5.1（:9200）、Redis 7（:6379）；

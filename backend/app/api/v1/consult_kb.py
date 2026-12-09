@@ -1,4 +1,3 @@
-"""智能问诊诊疗知识库：覆盖情况查询与疾病向量后台同步。"""
 import asyncio
 
 from fastapi import APIRouter
@@ -25,7 +24,6 @@ _guideline_store = ClinGuidelineStore()
 
 @router.get("/status", response_model=ApiResponse)
 async def consult_kb_status() -> ApiResponse:
-    """MySQL 运营表行数 + Milvus 向量集合覆盖 + 同步进度。"""
     async with SessionFactory() as session:
         counts = {
             "departments": (await session.execute(
@@ -54,7 +52,6 @@ async def consult_kb_status() -> ApiResponse:
 
 @router.post("/disease-sync", response_model=ApiResponse)
 async def trigger_disease_sync() -> ApiResponse:
-    """后台触发疾病向量全量重建（幂等，可重复执行）。"""
     status = get_sync_status()
     if status["running"]:
         return ApiResponse.ok({"started": False, "reason": "already_running", "sync": status})
@@ -64,7 +61,6 @@ async def trigger_disease_sync() -> ApiResponse:
 
 @router.post("/reload-rules", response_model=ApiResponse)
 async def reload_rules() -> ApiResponse:
-    """规则库（科室/红旗/路由/模板）维护后手动刷新内存缓存（正常 60s 自动刷新）。"""
     reset_cache()
     await get_knowledge(force=True)
     return ApiResponse.ok({"ok": True})

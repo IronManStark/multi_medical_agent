@@ -1,4 +1,3 @@
-"""药品知识库管理：向量同步状态查询与手动触发同步。"""
 import asyncio
 import logging
 
@@ -19,7 +18,6 @@ _store = MedicineSemanticStore()
 
 @router.get("/status", response_model=ApiResponse)
 async def kb_status() -> ApiResponse:
-    """药品知识源（MySQL）与向量集合（Milvus）的覆盖情况。"""
     try:
         mysql_total = await _repo.count_distinct_medicines()
     except Exception as exc:  # noqa: BLE001
@@ -37,10 +35,6 @@ async def kb_status() -> ApiResponse:
 
 @router.post("/sync", response_model=ApiResponse)
 async def trigger_sync() -> ApiResponse:
-    """后台触发全量向量重建（幂等，可重复执行）。
-
-    3.1 万药品 CPU 嵌入耗时较长，接口立即返回，进度通过 GET /status 轮询。
-    """
     status = get_sync_status()
     if status["running"]:
         return ApiResponse.ok({"started": False, "reason": "already_running", "sync": status})

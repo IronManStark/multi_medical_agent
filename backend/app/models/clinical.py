@@ -1,12 +1,3 @@
-"""智能问诊诊疗知识库 ORM 模型（平台运营库 medical_agent）。
-
-五张表分工：
-- ClinDepartment        挂号科室字典（分诊目标）
-- ClinRedFlag           红旗急症确定性规则（安全闸门，LLM 不得改写其 advice）
-- ClinSymptomRoute      症状关键词 → 科室 确定性路由
-- ClinInterviewTemplate 分主诉问诊模板（病史采集追问字段）
-- ClinDisease           疾病知识（鉴别评估依据，同时作为疾病向量库的数据源）
-"""
 from sqlalchemy import Boolean, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,7 +35,6 @@ class ClinRedFlag(Base, PkMixin, TimestampMixin):
         String(4), default="A",
         comment="A=立即急诊(短路拦截)；B=高危警示(强提醒并建议尽快就医)",
     )
-    # 组内 AND（空格分隔）、组间 OR（| 分隔），如 "胸痛 AND 大汗|持续 AND 胸痛 AND 压榨样"
     keyword_groups: Mapped[str] = mapped_column(
         String(1024), comment="关键词组：组内AND(空格) 组间OR(|)"
     )

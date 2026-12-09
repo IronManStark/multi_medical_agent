@@ -1,12 +1,3 @@
-"""药品知识向量集合（medicine_kb）封装。
-
-与 qc_rules / qc_engine_rules 物理隔离的独立集合：
-- 粒度为「一药一向量」（约 3.1 万条），语义文本含名称/别名/分类/简介/适应病症/用法要点；
-- 用途：疾病/症状 → 用药的语义召回，以及药名口语化、错别字兜底；
-- 主键 entity_id，幂等 upsert，药品知识更新后可直接重跑同步不产生重复。
-
-Milvus 不可用时所有方法安全降级返回空/0，不阻断对话主链路。
-"""
 import logging
 
 from pymilvus import (
@@ -60,7 +51,6 @@ class MedicineSemanticStore:
             return False
 
     def upsert_medicines(self, rows: list[dict], embeddings: list[list[float]]) -> int:
-        """rows 字段：entity_id/medicine/trade_names/category/semantic_text。"""
         if not self.ensure_collection():
             return 0
         try:
@@ -84,7 +74,6 @@ class MedicineSemanticStore:
     def semantic_search(
         self, query_embedding: list[float], top_k: int = 8, score_floor: float = 0.35
     ) -> list[dict]:
-        """语义召回药品实体。score_floor 过滤低相关（COSINE 归一化后取值 0~1）。"""
         if not self.ensure_collection():
             return []
         try:
@@ -127,7 +116,6 @@ class MedicineSemanticStore:
             return 0
 
     def delete_by_ids(self, entity_ids: list[str]) -> int:
-        """按主键删除向量（重建时清理无正文的类目骨架实体）。"""
         if not entity_ids or not self.ensure_collection():
             return 0
         try:

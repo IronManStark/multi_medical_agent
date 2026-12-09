@@ -1,4 +1,4 @@
-# 医疗健康 Multi-Agent 智能体平台
+# 医疗健康多功能智能体平台
 
 > 从 0 到 1 开发的医疗行业 Multi-Agent 平台。以「平台编排 + Agent 注册」为骨架，
 > 已落地 4 个专业 Agent：**病历文书质检、智能问诊、用药咨询、体检报告解读**。
@@ -258,7 +258,7 @@ bash ./backend/run.sh
 #   健康检查：http://127.0.0.1:8000/api/v1/health
 
 # 2. 前端
-cd frontend && npm install && npm run dev     # http://localhost:5173
+cd frontend && npm install && npm run dev     # http://localhost:5066
 
 # 3. 手动重启后端（热重载未生效时）
 lsof -ti tcp:8000 | xargs kill -9 && cd backend && bash run.sh
